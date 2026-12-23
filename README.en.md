@@ -28,7 +28,8 @@ For engineers and electricians who need a quick check of a motor and its feeder:
 
 **Protection and time-current curves**
 - MCB (B/C/D) or MCCB with adjustable trip, Icu, thermal relay, contactor, aM fuse, RCD.
-- Curve library: IEK ВА47-29/ВА47-100, CHINT NB1-63/NM1-250, ABB S200/Tmax XT — log-log chart, trip band, cable, upstream device, selectivity.
+- Curve library: IEK ВА47-29/ВА47-100, CHINT NB1-63/NM1-250, ABB S200/Tmax XT — log-log chart, trip band, cable, a chain of up to 3 devices.
+- **Selectivity of a 2–3 device chain**: each device has its own rating, series and curve; pairs are checked by instantaneous trip and thermal zone, with a "device — rating — trip — conclusion" table on screen and in the PDF.
 - **Starting check against the thermal zone**: the start point is compared with the breaker's thermal curve using the rms starting current (∫I²dt/t), not the peak — "passes", "at the edge", "outside the zone". Plus a thermal margin for repeated starts.
 - Motor thermal model: hot/cold start, overload class 10/20/30, starts per hour, cooling time constant.
 
@@ -93,7 +94,7 @@ Translations live in `src/lang-en/*.js` (the key is the Russian string) and are 
 - Thermal model — single-body, with insulation class B/F/H and a heating time constant.
 - Starting — numerical solution of `J·dω/dt = Mдв − Mс`; rms starting current `Iэкв = √(∫I²dt/t)`.
 - Cable — IEC/ПУЭ tables with derating; voltage drop over the full line impedance.
-- Protection — rating, trip setting, Icu, selectivity (coarse), breaker thermal zone.
+- Protection — rating, trip setting, Icu, chain selectivity for up to 3 devices by trip bands and thermal curves, breaker thermal zone.
 
 Formulas and assumptions — [docs/MODEL.md](docs/MODEL.md) (Russian).
 
@@ -103,7 +104,7 @@ Short list; the full one is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md) (Russi
 
 - This is an **engineering estimate**, not a design certificate. Critical drives need a specialist's calculation.
 - Large АИР sizes and single-phase motors are typical data, not nameplate values — enter real data for accuracy.
-- Selectivity is coarse (by minimum trip), not coordination over manufacturer curves; the thermal curve uses 5 anchor points.
+- Selectivity is an estimate over standard IEC curves (instantaneous trip bands and thermal zones), not coordination over manufacturer curves; the thermal curve uses 5 anchor points.
 - Constant power (`M = P/ω`) at zero speed needs infinite torque: DOL, Y–Δ and autotransformer cannot start it without unloading. That is physics, not a bug.
 - A 380/660 V motor at 380 V needs Δ; in Y the phase gets 220 V and the torque is ~1/3 — the app warns but does not recompute the loss for a wrong connection.
 - Current at 100 % may be 1–2 % above Iн because of the cable drop; cosφ on the chart is at the terminals; Mmax in the table is at rated voltage.
@@ -113,11 +114,11 @@ Short list; the full one is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md) (Russi
 
 ```bash
 npm test              # build + full suite
-npm run test:deep     # deep run only (629 checks)
+npm run test:deep     # deep run only (640 checks)
 ```
 
-- Node unit tests for the core (`tests/unit.mjs`, 44 checks) plus Playwright in real Chrome: 15 static scenarios, 5 starting methods, overlay, single phase, tour, tooltips, themes, XLSX/CSV, project, report, zoom, mobile drawer.
-- `tests/deep.mjs` — 629 checks: 58 combinations of phases × modes × starting methods × MCB/MCCB, physical invariants, curves and thermal zone, exports, persistence, boundaries and errors, UI, performance, and numeric baselines of 15 states.
+- Node unit tests for the core (`tests/unit.mjs`, 56 checks) plus Playwright in real Chrome: 15 static scenarios, 5 starting methods, overlay, single phase, tour, tooltips, themes, XLSX/CSV, project, report, zoom, mobile drawer.
+- `tests/deep.mjs` — 640 checks: 58 combinations of phases × modes × starting methods × MCB/MCCB, physical invariants, curves, thermal zone and 2–3 device chain selectivity, exports, persistence, boundaries and errors, UI, performance, and numeric baselines of 15 states.
 - i18n: no Cyrillic left in EN mode (tabs, tooltips, canvas, report, XLSX); switching back to RU restores the text.
 - `tests/desktop.mjs` — 24 checks of the packaged exe, including real CSV/XLSX/PNG/PDF files on disk.
 

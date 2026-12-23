@@ -571,16 +571,38 @@
     const magTrip = mag * In;
     const okMag = magTrip > Ist * 1.1;
     const upstream = +opt.upstream || 0;
+    const upstream2 = upstream ? +opt.upstream2 || 0 : 0;
     const selRatio = upstream ? upstream / In : 0;
-    const sel = V.selectivity(
-      { In: In, mag: s.mag[curve] || [mag, mag], type: type },
-      { In: upstream, mag: s.mag[curve] || [mag, mag], type: type },
-      0
-    );
+    /* Цепочка до 3 аппаратов: нижестоящий (выбранный автомат) и до двух
+       вышестоящих. Для каждого вышестоящего серия/кривая по умолчанию
+       наследуются от нижестоящего, но могут быть заданы свои. */
+    const downDev = V.device({
+      series: s.id, curve: type === 'mccb' ? s.curves[0] : curve,
+      In: In, magSet: type === 'mccb' ? mag : undefined
+    });
+    const upDevs = [];
+    if (upstream > 0) {
+      const u1S = opt.upstreamSeries || s.id;
+      const u1C = opt.upstreamCurve || (u1S === s.id ? downDev.curve : null);
+      upDevs.push(V.device({
+        series: u1S, curve: u1C, In: upstream,
+        magSet: u1S === s.id && type === 'mccb' ? mag : undefined
+      }));
+    }
+    if (upstream2 > 0) {
+      const u2S = opt.upstream2Series || s.id;
+      const u2C = opt.upstream2Curve || (u2S === s.id ? downDev.curve : null);
+      upDevs.push(V.device({
+        series: u2S, curve: u2C, In: upstream2,
+        magSet: u2S === s.id && type === 'mccb' ? mag : undefined
+      }));
+    }
+    const sel = V.chain(downDev, upDevs, +opt.isc || 0);
     return {
       In: In, type: type, curve: curve, mag: mag, magTrip: magTrip, okMag: okMag,
-      rise: rise, icu: s.icu, upstream: upstream, selRatio: selRatio,
-      okSel: !upstream || sel.ok, series: s.id, brand: s.brand, seriesName: s.series,
+      rise: rise, icu: s.icu, upstream: upstream, upstream2: upstream2, selRatio: selRatio,
+      okSel: sel.ok, chain: sel,
+      series: s.id, brand: s.brand, seriesName: s.series,
       poles: +opt.phases === 1 ? 1 : 3
     };
   }
@@ -679,7 +701,13 @@
     const motor = buildMotor(cfg);
     const Is = motor.i;
     const iStart = startingCurrent(motor, cfg);
-    const breaker0 = selectBreaker(Is, iStart, { startMethod: cfg.startMethod, curve: cfg.curve, type: cfg.breakerType, series: cfg.series, magSet: cfg.mccbMag, upstream: cfg.upstreamIn, phases: motor.phases });
+    const breaker0 = selectBreaker(Is, iStart, {
+      startMethod: cfg.startMethod, curve: cfg.curve, type: cfg.breakerType, series: cfg.series,
+      magSet: cfg.mccbMag, upstream: cfg.upstreamIn, phases: motor.phases,
+      upstreamSeries: cfg.upstreamSeries, upstreamCurve: cfg.upstreamCurve,
+      upstream2: cfg.upstream2In, upstream2Series: cfg.upstream2Series, upstream2Curve: cfg.upstream2Curve,
+      isc: cfg.isc
+    });
     const Uline = motor.U;
     // Кабель выбирается и по рабочему току, и по номиналу аппарата защиты
     const cable = selectCable(Math.max(Is, breaker0.In), iStart, Object.assign({}, cfg.cable, { voltage: Uline, phases: motor.phases, Irun: Is, dropLimit: cfg.dropLimit, cosphi: motor.cos }));

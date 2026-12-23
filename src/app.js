@@ -32,7 +32,8 @@
     projectName: '', projectLogo: '', loadType: 'quadratic', loadPct: 75, jExtra: 0.3, loadCurve: [[0, 0], [25, 25], [50, 55], [75, 80], [100, 100]], loadUnload: 0, loadRelease: 20,
     cable: { standard: 'pue', material: 'cu', insulation: 'pvc', laying: 'open', length: 50, ambient: 25, group: 1, loaded: 3, parallel: 'auto', startDropLimit: 15, considerStartDrop: true },
     dropLimit: 5, startMethod: 'dol', curve: 'D', isc: 6,
-    breakerType: 'mcb', breakerSeries: 'abb-s200', mccbMag: 10, upstreamIn: 0, upstreamIn2: 0,
+    breakerType: 'mcb', breakerSeries: 'abb-s200', mccbMag: 10, upstreamIn: 0,
+    upstreamSeries: '', upstreamCurve: '', upstream2In: 0, upstream2Series: '', upstream2Curve: '',
     sim: { tSwitch: 2, tRamp: 6, uStart: 30, iLimit: 3, duration: 20, speed: 1, overlay: 'none' },
     charts: { torque: true, iu: true, speed: true, eff: true, power: true },
     exportCharts: { torque: true, iu: true, speed: true, eff: true, power: true, simN: true, simI: true, simT: true, simU: true, vtc: true },
@@ -60,6 +61,13 @@
     state = deepMerge(JSON.parse(JSON.stringify(DEFAULTS)), saved || {});
   } catch (e) { state = JSON.parse(JSON.stringify(DEFAULTS)); }
 
+  /* Совместимость с проектами 0.13.1: второй вышестоящий хранился в upstreamIn2. */
+  function migrateChainFields() {
+    if (state.upstreamIn2 && !state.upstream2In) state.upstream2In = +state.upstreamIn2 || 0;
+    delete state.upstreamIn2;
+  }
+  migrateChainFields();
+
   function deepMerge(a, b) {
     if (!b || typeof b !== 'object') return a;
     Object.keys(b).forEach(k => {
@@ -77,6 +85,7 @@
       const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
       const shared = JSON.parse(new TextDecoder().decode(bytes));
       state = deepMerge(JSON.parse(JSON.stringify(DEFAULTS)), shared);
+      migrateChainFields();
       state.tab = shared.tab || 'calc';
       try { localStorage.setItem('motor-tour-v1', '1'); } catch (e) { }
       try {
@@ -234,7 +243,12 @@
     motorCoolTau: 'Постоянная охлаждения двигателя, мин. Используется для оценки теплового режима между пусками.',
     brkSeries: 'Серия автомата: IEK, CHINT, ABB; MCB или MCCB. От неё зависят кривые и уставки.',
     brkCurve: 'Кривая MCB (B/C/D/K/Z) или уставка MCCB (TMD/TMA). Для 380/660 и пуска часто нужна D.',
-    vtcUpstream: 'Номинал вышестоящего автомата для проверки селективности. 0 — не задан.',
+    vtcUpstream: 'Номинал аппарата 2 (вышестоящего) в цепочке защиты. 0 — не задан. Селективность проверяется по отсечке и тепловой зоне.',
+    vtcUpstreamSeries: 'Серия аппарата 2. «Как у автомата» — та же серия, что у нижестоящего.',
+    vtcUpstreamCurve: 'Кривая/уставка аппарата 2. По умолчанию как у нижестоящего автомата.',
+    vtcUpstream2: 'Номинал аппарата 3 (следующего вышестоящего). 0 — не задан; учитывается только при заданном аппарате 2.',
+    vtcUpstream2Series: 'Серия аппарата 3. «Как у автомата» — серия нижестоящего автомата.',
+    vtcUpstream2Curve: 'Кривая/уставка аппарата 3. По умолчанию как у нижестоящего автомата.',
     projectName: 'Название объекта или проекта — попадёт в PDF-отчёт.',
     projectLogo: 'Логотип для PDF: PNG, JPEG или SVG; приводится к 240 px.',
     segStd: 'Норматив таблиц кабелей и поправок: ПУЭ (Россия) или IEC 60364 (международный).',
@@ -267,7 +281,7 @@
     'Номинальный ток': 'Iн = P₁/(√3·U·cosφ) — линейный ток статора при номинальной нагрузке.',
     'Момент Mн': 'Mн = 9550·P₂/n — момент на валу при номинальной нагрузке.',
     'Расчётный ток пуска': 'Пусковой ток, который видит защита для выбранного способа пуска (DOL, Y–Δ, софтстартер, ПЧ, автотрансформатор).',
-    'Селективность': 'Отношение номиналов вышестоящего и нижестоящего аппаратов; для токовой селективности обычно ≥ 1,6.',
+    'Селективность': 'Проверка пар аппаратов в цепочке: нижняя граница отсечки вышестоящего должна быть выше верхней границы отсечки нижестоящего с запасом, а тепловая кривая — лежать выше. Оценка по стандартным кривым IEC.',
     'Критическое скольжение': 'Скольжение, при котором момент максимален: sкр = sн·(Mmax/Mн + √((Mmax/Mн)² − 1)).',
     'Класс изоляции': 'Предел температуры обмотки: B — 130 °C, F — 155 °C, H — 180 °C.',
     'Постоянная нагрева τ': 'Время, за которое перегрев достигает 63 % установившегося значения.',
@@ -371,7 +385,8 @@
     fillBreakerCurves();
     $('#brkCurve').value = state.curve;
     $('#vtcUpstream').value = state.upstreamIn;
-    $('#vtcUpstream2').value = state.upstreamIn2;
+    $('#vtcUpstream2').value = state.upstream2In;
+    fillUpstreamSelects();
     $('#mccbMag').value = state.mccbMag;
     $('#motorClass').value = state.motorClass;
     $('#motor1phType').value = state.motor1phType;
@@ -492,6 +507,49 @@
     state.breakerType = s.type;
     $('#fieldCurve').classList.toggle('hidden', s.type === 'mccb');
     $('#fieldMccb').classList.toggle('hidden', s.type !== 'mccb');
+  }
+
+  /* Селекторы серии/кривой для вышестоящих аппаратов 2 и 3.
+     Пустое значение серии — как у нижестоящего автомата, пустая кривая —
+     как у автомата (или первая кривая выбранной серии). */
+  function fillUpstreamSeriesSelect(id, val) {
+    const el = $(id);
+    if (!el) return;
+    if (!el.options.length) {
+      const o = document.createElement('option');
+      o.value = '';
+      o.textContent = t('как у автомата');
+      el.appendChild(o);
+      MC.vtc.list().forEach(s => {
+        const op = document.createElement('option');
+        op.value = s.id;
+        op.textContent = s.brand + ' ' + s.series + ' · ' + (s.type === 'mccb' ? 'MCCB' : 'MCB');
+        el.appendChild(op);
+      });
+    }
+    const v = val || '';
+    el.value = Array.from(el.options).some(o => o.value === v) ? v : '';
+  }
+
+  function fillUpstreamCurveSelect(id, seriesVal, curveVal) {
+    const el = $(id);
+    if (!el) return;
+    const s = MC.vtc.get(seriesVal || state.breakerSeries);
+    const sig = s.id + '|' + s.curves.join(',');
+    if (el.dataset.sig !== sig) {
+      el.dataset.sig = sig;
+      el.innerHTML = `<option value="">${t('как у автомата')}</option>` +
+        s.curves.map(c => `<option value="${c}">${s.type === 'mccb' ? tf('Уставка {c}', { c }) : tf('Кривая {c}', { c })}</option>`).join('');
+    }
+    const v = curveVal && s.curves.includes(curveVal) ? curveVal : '';
+    el.value = v;
+  }
+
+  function fillUpstreamSelects() {
+    fillUpstreamSeriesSelect('#vtcUpstreamSeries', state.upstreamSeries);
+    fillUpstreamCurveSelect('#vtcUpstreamCurve', state.upstreamSeries, state.upstreamCurve);
+    fillUpstreamSeriesSelect('#vtcUpstream2Series', state.upstream2Series);
+    fillUpstreamCurveSelect('#vtcUpstream2Curve', state.upstream2Series, state.upstream2Curve);
   }
 
   function updateVisibility() {
@@ -626,6 +684,11 @@
       series: state.breakerSeries,
       mccbMag: +state.mccbMag,
       upstreamIn: +state.upstreamIn,
+      upstreamSeries: state.upstreamSeries || '',
+      upstreamCurve: state.upstreamCurve || '',
+      upstream2In: +state.upstream2In || 0,
+      upstream2Series: state.upstream2Series || '',
+      upstream2Curve: state.upstream2Curve || '',
       isc: +state.isc
     };
   }
@@ -824,41 +887,8 @@
     });
   }
 
-  /* Цепочка аппаратов: основной + до двух вышестоящих (та же серия и кривая,
-     меняется только номинал). Для каждой пары — отношение минимальных отсечек
-     и тепловые времена на токе пуска. */
-  /* отношение отсечек: два знака, пока оно меньше 1,6 */
-  function nfRatio(r) { return nf(r, r < 1.6 ? 2 : 1); }
-
-  function selectivityChain(rep) {
-    const b = rep.breaker;
-    const s = MC.vtc.get(b.series || state.breakerSeries);
-    const curve = b.curve && s.curves.includes(b.curve) ? b.curve : s.curves[0];
-    const mag = s.mag[curve] || [10, 10];
-    const devices = [{ idx: 0, In: b.In, magMin: b.magTrip, role: 'main' }];
-    [state.upstreamIn, state.upstreamIn2].forEach((v, i) => {
-      const In = +v || 0;
-      if (In > 0) devices.push({ idx: i + 1, In, magMin: mag[0] * In, role: 'up' + (i + 1) });
-    });
-    const links = [];
-    for (let i = 1; i < devices.length; i++) {
-      const lo = devices[i - 1], hi = devices[i];
-      const ratio = hi.magMin / Math.max(lo.magMin, 1);
-      const level = ratio >= 1.6 ? 'ok' : ratio >= 1.2 ? 'warn' : 'bad';
-      links.push({
-        lo, hi, ratio, level,
-        tLo: MC.vtc.thermalTripTime(s, curve, lo.In, rep.iStart),
-        tHi: MC.vtc.thermalTripTime(s, curve, hi.In, rep.iStart)
-      });
-    }
-    const worst = links.reduce((acc, l) => (acc === 'bad' || l.level === 'bad') ? 'bad'
-      : ((acc === 'warn' || l.level === 'warn') ? 'warn' : 'ok'), 'ok');
-    return { s, curve, mag, devices, links, worst };
-  }
-
   function checksList(rep) {
     const th = thermalStart(rep);
-    const chain = selectivityChain(rep);
     const list = [
       ['Сечение по нагреву', rep.checks.cable],
       ['Падение напряжения ≤ ' + nf(state.dropLimit, 1) + ' %', rep.checks.drop],
@@ -871,13 +901,13 @@
     if (th.incomplete) list.push([tf('Пуск завершён за {d} с', { d: nf(th.duration, 0) }), false]);
     else if (th.level) list.push(['Пуск не выходит за тепловую характеристику', th.level !== 'bad']);
     if (th.duty) list.push([tf('Тепловой запас при {n} пусках/час', { n: th.duty.starts }), th.duty.ok]);
-    if (chain.links.length) list.push([tf('Селективность цепочки ({n} ап.)', { n: chain.devices.length }), chain.worst !== 'bad']);
     list.push(
       ['Icu ≥ тока КЗ', rep.checks.breakerIcu],
       ['Термическая стойкость', rep.checks.sc],
       ['Контактор AC-3', rep.checks.contactor],
       ['Устойчивость при нагрузке', !rep.op.stalled]
     );
+    if (chainPairs(rep).length) list.push([chainPairs(rep).length > 1 ? 'Селективность цепочки' : 'Селективность', rep.checks.breakerSel]);
     return list;
   }
 
@@ -1052,7 +1082,6 @@
     const hasVtc = wantVtc && !!vtcImg;
     const noCharts = !hasChars && !hasTrans && !hasVtc;
 
-    const chain = selectivityChain(lastRep);
     const cmp = (compareData || []).find(x => x.method === state.startMethod);
     const th = thermalStart(lastRep);
     const loadNames = {
@@ -1064,11 +1093,29 @@
     const cableLay = t({ open: 'Открыто / по воздуху', tray: 'Лоток', pipe: 'Труба', ground: 'Земля' }[c.laying] || c.laying);
     const cableIns = c.insulation === 'xlpe' ? 'XLPE' : t('ПВХ / резина');
     const cableStd = c.standard === 'pue' ? 'ПУЭ' : 'IEC 60364';
-    const selTxt = chain.links.length
-      ? nfRatio(chain.links.reduce((m, l) => Math.min(m, l.ratio), Infinity)) + '× · ' +
-        (chain.worst === 'ok' ? t('обеспечена') : chain.worst === 'warn' ? t('на границе') : t('недостаточна')) +
-        ' · ' + tf('аппаратов: {n}', { n: chain.devices.length })
-      : (b.upstream ? (b.okSel ? t('обеспечена') : t('не обеспечена')) : t('не задана'));
+    const rDevs = chainDevices(lastRep), rPairs = chainPairs(lastRep);
+    const selTxt = !rPairs.length ? t('не задана')
+      : (b.okSel ? t('обеспечена') : t('не обеспечена')) + ': ' +
+        rPairs.map(p => tf('{a}→{b} (отсечка {r}×, тепло {t}×)', {
+          a: p.from + 1, b: p.to + 1, r: nf(p.ratio, 2),
+          t: p.thermalRatio == null ? '∞' : nf(p.thermalRatio, 2)
+        })).join('; ');
+    const chainRows = rDevs.map((d, i) => {
+      const pair = rPairs.find(p => p.from === i);
+      let verdict = '—', cls = '';
+      if (pair) {
+        verdict = (pair.ok ? t('селективна') : t('не селективна')) + ' · ' +
+          tf('отсечка {r}×, тепло {t}×', {
+            r: nf(pair.ratio, 2), t: pair.thermalRatio == null ? '∞' : nf(pair.thermalRatio, 2)
+          });
+        cls = pair.ok ? 'ok' : 'bad';
+      } else if (i === rDevs.length - 1) {
+        verdict = t('верхний в цепочке');
+      }
+      const tripTxt = d.mag[0] !== d.mag[1] ? nf(d.magTrip, 0) + '…' + nf(d.magTripMax, 0) : nf(d.magTrip, 0);
+      const typeTxt = d.type === 'mccb' ? 'MCCB · ' + tf('Уставка {c}', { c: d.curve }) : tf('Кривая {c}', { c: d.curve });
+      return `<tr><td>${devLabel(i)}</td><td>${d.brand} ${d.seriesName} · ${typeTxt}</td><td class="r">${nf(d.In, 0)}</td><td class="r">${tripTxt}</td><td class="${cls}">${verdict}</td></tr>`;
+    }).join('');
     const thTxt = th.pending ? t('не рассчитана')
       : th.incomplete ? t('не проверена (пуск не завершён)')
       : (th.tStart != null && th.trip != null) ? tf('{tr} с / пуск {ts} с', { tr: nf(Math.max(th.trip, 0.02), 2), ts: nf(th.tStart, 2) })
@@ -1150,13 +1197,7 @@
   ['Тепловая зона', thTxt],
   ['Контактор', nf(lastRep.contactor.i, 0) + ' А / ' + nf(lastRep.contactor.kw, 0) + ' кВт'],
   ['Предохранитель aM', nf(lastRep.fuse, 0) + ' А'],
-  ['Селективность', selTxt],
-  ...chain.devices.filter(d => d.idx > 0).map(d => {
-    const link = chain.links.find(l => l.hi.idx === d.idx);
-    return [tf('Вышестоящий {n}', { n: d.idx }),
-      nf(d.In, 0) + ' ' + t('А') + ' · ' + tf('отсечка {a} А', { a: nf(d.magMin, 0) }) +
-      (link ? ' · ' + nfRatio(link.ratio) + '× ' + (link.level === 'ok' ? '✓' : link.level === 'warn' ? '!' : '✗') : '')];
-  }),
+  ['Селективность', selTxt]
 ])}</table>
 <h2>Кабель</h2>
 <table>${rows([
@@ -1194,6 +1235,7 @@
 <div><table>${rows([
   ['Серия автомата', brkSeries || '—'],
   ['Уставка реле', nf(lastRep.relay.set, 1) + ' А'],
+  ['Вышестоящий', rDevs.length > 1 ? rDevs.slice(1).map(d => nf(d.In, 0) + ' ' + t('А')).join(', ') : t('не задан')],
   ['Стандарт кабеля', cableStd],
   ['Изоляция', cableIns],
   ['Способ прокладки', cableLay],
@@ -1224,6 +1266,8 @@ ${hasVtc ? `
 <section class="vtc">
 <h2>ВТХ: защита и пуск</h2>
 <figure><h3>${t('Время-токовая характеристика')}</h3><img src="${vtcImg}" alt=""></figure>
+<h3>${t('Селективность аппаратов')}</h3>
+<table><thead><tr><th>${t('Аппарат')}</th><th>${t('Серия / кривая')}</th><th class="r">${t('Номинал, А')}</th><th class="r">${t('Отсечка, А')}</th><th>${t('Вывод')}</th></tr></thead><tbody>${chainRows}</tbody></table>
 </section>` : ''}
 ${noCharts ? `<p class="hint">${t('Графики не выбраны для экспорта.')}</p>` : ''}
 <div class="note">Расчёт носит справочный характер. Каталожные данные — серия АИР; для ответственных приводов проверьте параметры по паспортам и проектной документации. Сформировано в «Асинхронный двигатель — инженерный расчёт» · v0.13.1.<br>Для PDF без колонтитулов используйте настольную версию или отключите «Верхние и нижние колонтитулы» в диалоге печати.<br>Сделано с помощью <b>DeepSeek</b> · идейный вдохновитель — <b>Виктор Ханас</b> · <a href="mailto:khanas.viktor@gmail.com">khanas.viktor@gmail.com</a></div>
@@ -1302,9 +1346,8 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     const motorHot = rep.op.temp > rep.motor.tempLimit;
     const motorWarm = rep.op.temp > rep.motor.tempLimit - 25;
     const th = thermalStart(rep);
-    const ch = selectivityChain(rep);
-    const bad = !rep.checks.cable || !rep.checks.breakerCable || rep.op.stalled || !rep.checks.startDrop || th.level === 'bad' || th.incomplete || motorHot || ch.worst === 'bad';
-    const warn = !rep.checks.drop || !rep.checks.breakerMag || th.level === 'warn' || motorWarm || ch.worst === 'warn';
+    const bad = !rep.checks.cable || !rep.checks.breakerCable || rep.op.stalled || !rep.checks.startDrop || th.level === 'bad' || th.incomplete || motorHot;
+    const warn = !rep.checks.drop || !rep.checks.breakerMag || th.level === 'warn' || motorWarm;
     const stateTxt = bad ? '<span class="bad">✕ есть замечания</span>' : warn ? '<span class="warn">! проверьте условия</span>' : '<span class="ok">✓ проверки пройдены</span>';
     $('#verdict').innerHTML = `
       <b>${name}</b><span class="sep"></span>
@@ -1432,6 +1475,69 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     return 'Рекомендация: частотный привод или софтстартер с ограничением тока; прямой пуск требует отдельной проверки сети.';
   }
 
+  /* ---------- цепочка аппаратов и селективность ---------- */
+  function chainDevices(rep) {
+    const b = rep.breaker;
+    if (b.chain && b.chain.devices && b.chain.devices.length) return b.chain.devices;
+    return [MC.vtc.device({
+      series: b.series || state.breakerSeries, curve: b.curve || undefined,
+      In: b.In, magSet: b.type === 'mccb' ? b.mag : undefined
+    })];
+  }
+
+  function chainPairs(rep) {
+    return (rep.breaker.chain && rep.breaker.chain.pairs) || [];
+  }
+
+  function devLabel(i) {
+    return i === 0 ? t('Автомат двигателя') : tf('Аппарат {n}', { n: i + 1 });
+  }
+
+  function chainSummary(rep) {
+    const pairs = chainPairs(rep);
+    if (!pairs.length) return '';
+    return ' ' + pairs.map(p => tf('Селективность {a}→{b} {ok} (отсечка {r}×, тепловая зона {t}).', {
+      a: p.from + 1, b: p.to + 1,
+      ok: p.ok ? t('обеспечена') : t('недостаточна'),
+      r: nf(p.ratio, 2),
+      t: p.thermalRatio == null ? '∞' : nf(p.thermalRatio, 2)
+    })).join(' ');
+  }
+
+  function renderChainTable(rep) {
+    const el = $('#chainTable');
+    if (!el) return;
+    const devs = chainDevices(rep), pairs = chainPairs(rep);
+    const rows = devs.map((d, i) => {
+      const pair = pairs.find(p => p.from === i);
+      let selTxt = '—', selCls = '';
+      if (pair) {
+        selTxt = (pair.ok
+          ? '<span class="badge ok">' + t('селективна') + '</span>'
+          : '<span class="badge bad">' + t('не селективна') + '</span>') +
+          ' ' + tf('Отсечка {r}×, тепло {t}×', {
+            r: nf(pair.ratio, 2),
+            t: pair.thermalRatio == null ? '∞' : nf(pair.thermalRatio, 2)
+          });
+        selCls = pair.ok ? 'ok' : 'bad';
+      } else if (i === devs.length - 1) {
+        selTxt = t('верхний в цепочке');
+      }
+      const tripTxt = d.mag[0] !== d.mag[1] ? nf(d.magTrip, 0) + '…' + nf(d.magTripMax, 0) : nf(d.magTrip, 0);
+      const typeTxt = d.type === 'mccb' ? 'MCCB · ' + tf('Уставка {c}', { c: d.curve }) : tf('Кривая {c}', { c: d.curve });
+      return `<tr class="${i === 0 ? 'selected' : ''}">
+        <td>${devLabel(i)}</td>
+        <td>${d.brand} ${d.seriesName} · ${typeTxt}</td>
+        <td class="num">${nf(d.In, 0)}</td>
+        <td class="num">${tripTxt}</td>
+        <td class="${selCls}">${selTxt}</td>
+      </tr>`;
+    }).join('');
+    el.innerHTML = `<table>
+      <thead><tr><th>${t('Аппарат')}</th><th>${t('Серия / кривая')}</th><th class="num">${t('Номинал, А')}</th><th class="num">${t('Отсечка, А')}</th><th>${t('Вывод')}</th></tr></thead>
+      <tbody>${rows}</tbody></table>`;
+  }
+
   function drawVTC(rep) {
     const cv = $('#chartVTC');
     if (!cv || !rep) return;
@@ -1450,11 +1556,15 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     const C = {
       line: col('--line') || '#2a3a4a', text: col('--muted') || '#7f8c9a', soft: col('--text-soft') || '#aab6c2',
       mint: col('--mint') || '#3ddc97', red: col('--red') || '#ff6b6b', blue: col('--blue') || '#59a9ff',
-      amber: col('--amber') || '#ffb454', violet: col('--violet') || '#a78bfa'
+      amber: col('--amber') || '#ffb454', violet: col('--violet') || '#a78bfa',
+      pink: col('--pink') || '#ff6fa8', cyan: col('--cyan') || '#5ad1e6'
     };
     const b = rep.breaker, s = MC.vtc.get(b.series || state.breakerSeries), In = b.In;
     const curve = b.curve && s.curves.includes(b.curve) ? b.curve : s.curves[0];
     const mag = s.mag[curve] || [10, 10];
+    const devices = chainDevices(rep);
+    const upDevs = devices.slice(1);
+    const upColors = [C.violet, C.pink];
     const Istart = rep.iStart || rep.motor.ist;
     const cmp = (compareData || []).find(x => x.method === state.startMethod);
     const pending = !cmp;
@@ -1468,12 +1578,13 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     const stalled = !!(cmp && cmp.stalled && !hasStart);
     const incomplete = !pending && !hasStart;
     const duration = (cmp && cmp.duration) || 25;
-    const up = +state.upstreamIn;
     const pad = { l: 58, r: 18, t: 96, b: 34 };
     const ymin = 0.01, ymax = 100000;
     /* ось токов — по данным: от декады ниже ~Iн/4 до декады выше отсечки и пуска */
-    const xmin = Math.max(0.5, Math.pow(10, Math.floor(Math.log10(Math.max(In / 4, 1)))));
-    const topI = Math.max(mag[1] * In, Istart * 1.6, up * 1.2, In * 4);
+    const minIn = Math.min.apply(null, devices.map(d => d.In).concat([In]));
+    const xmin = Math.max(0.5, Math.pow(10, Math.floor(Math.log10(Math.max(minIn / 4, 1)))));
+    const topI = Math.max(mag[1] * In, Istart * 1.6, In * 4,
+      ...upDevs.map(d => Math.max(d.magTripMax, d.In * 2)));
     const xmax = Math.pow(10, Math.min(5, Math.max(Math.ceil(Math.log10(xmin)) + 1, Math.ceil(Math.log10(topI)))));
     /* Оси логарифмические: обрезаем и ток, и время по краям поля, иначе
        пунктир кабеля уходит за правую/верхнюю границу canvas. */
@@ -1513,11 +1624,15 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     g.save(); g.strokeStyle = C.red; g.lineWidth = 1.4; g.setLineDash([4, 3]);
     [mag[0] * In, mag[1] * In].forEach(I => { g.beginPath(); g.moveTo(X(I), Y(0.02)); g.lineTo(X(I), Y(100000)); g.stroke(); });
     g.restore();
-    // вышестоящие аппараты: до двух, та же серия и кривая, другой номинал
-    const chain = selectivityChain(rep);
-    const upColors = [C.violet, C.blue];
-    chain.devices.filter(d => d.idx > 0).forEach((d, i) => {
-      line(MC.vtc.thermalPoints(chain.s, chain.curve, d.In), upColors[i % upColors.length], 1.5, [6, 4]);
+    // вышестоящие аппараты цепочки: тепловая кривая и полоса отсечки
+    upDevs.forEach((d, idx) => {
+      const us = MC.vtc.get(d.series);
+      const uc = d.curve && us.curves.includes(d.curve) ? d.curve : us.curves[0];
+      const color = upColors[idx] || C.pink;
+      line(MC.vtc.thermalPoints(us, uc, d.In), color, 1.6, idx === 0 ? [6, 4] : [3, 3]);
+      g.save(); g.strokeStyle = color; g.lineWidth = 1; g.globalAlpha = .5; g.setLineDash([2, 3]);
+      [d.mag[0] * d.In, d.mag[1] * d.In].forEach(I => { g.beginPath(); g.moveTo(X(I), Y(0.02)); g.lineTo(X(I), Y(100000)); g.stroke(); });
+      g.restore();
     });
     // кабель: адиабатическая стойкость
     const k = state.cable.insulation === 'xlpe' ? 143 : 115;
@@ -1574,10 +1689,13 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         : tf('Отсечка {a} А', { a: nf(mag[0] * In, 0) }), color: C.red },
       { kind: 'dash', label: tf('Кабель {s} мм²', { s: nf(sec, 1) }), color: C.blue }
     ];
-    chain.devices.filter(d => d.idx > 0).forEach((d, i) => leg.push({
-      kind: 'dash', label: tf('Вышестоящий {n}: {i} А', { n: d.idx, i: nf(d.In, 0) }),
-      color: [C.violet, C.blue][i % 2]
-    }));
+    upDevs.forEach((d, idx) => {
+      leg.push({
+        kind: 'dash',
+        label: tf('Аппарат {n}: {b} {s} {i} А', { n: idx + 2, b: d.brand, s: d.seriesName, i: nf(d.In, 0) }),
+        color: upColors[idx] || C.pink
+      });
+    });
     if (hasStart) {
       leg.push({ kind: 'dot', label: t('Пик пуска Iп'), color: dot });
       if (Ieq != null && Math.abs(Ieq - Istart) / Math.max(Istart, 1) > 0.03) leg.push({ kind: 'circle', label: t('Эквивалентный ток Iэкв'), color: dot });
@@ -1597,28 +1715,20 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       g.restore();
       lx += tw;
     });
-    const selBad = chain.worst === 'bad';
-    const selWarn = chain.worst === 'warn';
+    const selBad = b.upstream && !b.okSel;
     let tagTxt, tagCls;
     if (!rep.checks.breakerMag) { tagTxt = t('отсечка на пуске'); tagCls = 'bad'; }
     else if (pending) { tagTxt = t('расчёт пуска…'); tagCls = 'warn'; }
     else if (stalled) { tagTxt = t('пуск не разгоняется'); tagCls = 'bad'; }
     else if (incomplete) { tagTxt = tf('пуск не завершён за {d} с', { d: nf(duration, 0) }); tagCls = 'bad'; }
     else if (level === 'bad') { tagTxt = t('пуск вне тепловой зоны'); tagCls = 'bad'; }
-    else if (selBad) { tagTxt = t('селективность недостаточна'); tagCls = 'bad'; }
-    else if (selWarn) { tagTxt = t('селективность на границе'); tagCls = 'warn'; }
+    else if (selBad) { tagTxt = t('селективность недостаточна'); tagCls = 'warn'; }
     else if (level === 'warn') { tagTxt = t('пуск на границе тепловой зоны'); tagCls = 'warn'; }
     else if (level == null) { tagTxt = t('нет данных пуска'); tagCls = 'warn'; }
     else { tagTxt = t('пуск проходит'); tagCls = 'ok'; }
     $('#tagVTC').textContent = tagTxt;
     $('#tagVTC').className = 'panel-tag ' + tagCls;
-    const selTxt = chain.links.length
-      ? ' ' + tf('Селективность {r}× {ok} ({n} ап.).', {
-          r: nfRatio(chain.links.reduce((m, l) => Math.min(m, l.ratio), Infinity)),
-          ok: chain.worst === 'ok' ? t('обеспечена') : chain.worst === 'warn' ? t('на границе') : t('недостаточна'),
-          n: chain.devices.length
-        })
-      : '';
+    const selTxt = chainSummary(rep);
     const bandTxt = mag[0] !== mag[1] ? ' ' + tf('Зона отсечки {a}…{b} А.', { a: nf(mag[0] * In, 0), b: nf(mag[1] * In, 0) }) : '';
     const eqDiffTxt = Ieq != null && Math.abs(Ieq - Istart) / Math.max(Istart, 1) > 0.03;
     const thermTxt = (trip != null && tS != null)
@@ -1637,13 +1747,13 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       peak: nf(Istart, 0), mag: nf(b.magTrip, 0), sel: selTxt
     }) + bandTxt + thermTxt + incompTxt;
     fillChartTable('dataVTC', [t('I, А'), t('I/Iн'), t('t, с')], pts.map(p => [nf(p[0], 0), nf(p[0] / In, 2), nf(p[1], 3)]));
+    renderChainTable(rep);
     if (I18N.isEn()) I18N.translateDom(document.body);
   }
 
   function renderProtectPanel(rep) {
     const m = rep.motor;
     const b = rep.breaker, r = rep.relay, c = rep.contactor, f = rep.fuse;
-    const chain = selectivityChain(rep);
     const ok = rep.checks.breakerCurrent && rep.checks.breakerCable && rep.checks.breakerMag;
     $('#tagProtect').textContent = ok ? 'согласовано' : 'проверить';
     $('#tagProtect').className = 'panel-tag ' + (ok ? 'ok' : 'bad');
@@ -1652,7 +1762,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       ${kv('Ток отсечки (мин.)', nf(b.magTrip, 0), tf('А  ({k}×Iн)', { k: b.mag }))}
       ${kv('Расчётный ток пуска', nf(rep.iStart, 0), 'А · ' + methodShort(state.startMethod), !rep.checks.breakerMag ? 'bad' : '')}
       ${kv('Отключающая способность', nf(b.icu, 0), 'кА')}
-      ${kv('Селективность', chain.links.length ? nfRatio(chain.links.reduce((m, l) => Math.min(m, l.ratio), Infinity)) + '× · ' + tf('аппаратов: {n}', { n: chain.devices.length }) : 'не задана', chain.links.length ? (chain.worst === 'ok' ? 'обеспечена' : chain.worst === 'warn' ? 'на границе' : 'недостаточна') : '', chain.worst === 'bad' ? 'bad' : chain.worst === 'warn' ? 'warn' : '')}
+      ${kv('Селективность', chainPairs(rep).length ? chainDevices(rep).map(d => nf(d.In, 0)).join(' → ') + ' ' + t('А') : 'не задана', chainPairs(rep).length ? (b.okSel ? 'обеспечена' : 'недостаточна') : '', b.upstream && !b.okSel ? 'bad' : '')}
       ${kv('Тепловое реле', nf(r.lo, r.lo % 1 ? 1 : 0) + '…' + nf(r.hi, r.hi % 1 ? 1 : 0), 'А · уставка ' + nf(r.set, 1))}
       ${kv('Контактор ' + (m.phases === 1 ? '1P/2P' : 'AC-3'), nf(c.i, 0), m.phases === 1 ? 'А' : 'А · ' + nf(c.kw, 1) + ' кВт')}
       ${kv('Предохранитель aM', nf(f, 0), 'А')}
@@ -1803,23 +1913,28 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       }));
     }
 
-    const sc = selectivityChain(rep);
-    if (sc.links.length) {
-      const weak = sc.links.slice().sort((a, b) => a.ratio - b.ratio)[0];
-      if (weak.level === 'ok') {
-        add('ok', tf('Селективность цепочки ({n} ап.) обеспечена: минимальное отношение отсечек {k}× ≥ 1,6 ({a} А → {b} А).', {
-          n: sc.devices.length, k: nfRatio(weak.ratio), a: nf(weak.hi.magMin, 0), b: nf(weak.lo.magMin, 0)
+    const selPairs = chainPairs(rep);
+    if (selPairs.length) {
+      if (rep.breaker.okSel) {
+        add('ok', tf('Селективность цепочки {chain} обеспечена: пары {pairs}.', {
+          chain: chainDevices(rep).map(d => nf(d.In, 0) + ' ' + t('А')).join(' → '),
+          pairs: selPairs.map(p => tf('{a}→{b} отсечка {r}×, тепло {t}×', {
+            a: p.from + 1, b: p.to + 1, r: nf(p.ratio, 2),
+            t: p.thermalRatio == null ? '∞' : nf(p.thermalRatio, 2)
+          })).join('; ')
         }));
       } else {
-        if (weak.level === 'warn') {
-          add('warn', tf('Селективность на границе: в паре {a} А → {b} А отношение отсечек {k}× — чуть меньше 1,6. Формально проходит, но при КЗ возможен одновременный сброс; лучше взять вышестоящий на ступень больше.', {
-            a: nf(weak.hi.magMin, 0), b: nf(weak.lo.magMin, 0), k: nfRatio(weak.ratio)
+        selPairs.filter(p => !p.ok).forEach(p => {
+          const why = !p.magOk && !p.thermalOk
+            ? t('перекрытие отсечки и тепловой зоны')
+            : !p.magOk ? t('перекрытие отсечки') : t('тепловая зона вышестоящего ниже');
+          add('warn', tf('Селективность не обеспечена: аппарат {a} {ia} А → аппарат {b} {ib} А — {why} (отсечка {r}×, тепло {t}×). Увеличьте номинал или измените кривую вышестоящего аппарата.', {
+            a: p.from + 1, ia: nf(rep.breaker.chain.devices[p.from].In, 0),
+            b: p.to + 1, ib: nf(rep.breaker.chain.devices[p.to].In, 0),
+            why: why, r: nf(p.ratio, 2),
+            t: p.thermalRatio == null ? '∞' : nf(p.thermalRatio, 2)
           }));
-        } else {
-          add('bad', tf('Селективность нарушена в паре {a} А → {b} А: отношение отсечек {k}× (нужно ≥ 1,6). Увеличьте номинал вышестоящего аппарата.', {
-            a: nf(weak.hi.magMin, 0), b: nf(weak.lo.magMin, 0), k: nfRatio(weak.ratio)
-          }));
-        }
+        });
       }
     }
     if (ch.breakerIcu) add('ok', `Отключающая способность ${nf(rep.breaker.icu, 0)} кА достаточна для тока КЗ ${nf(state.isc, 1)} кА.`);
@@ -1941,7 +2056,6 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   /* ---------- вкладка «Кабель и защита» ---------- */
   function renderCableTab(rep) {
     const c = rep.cable, m = rep.motor;
-    const chain = selectivityChain(rep);
     const rows = c.rows.map(r => {
       const d = E.voltageDrop(rep.op.I, c.length, r.section, c.material, rep.op.cos, m.U, m.phases, c.insulation, c.parallel);
       const dok = d.pct <= +state.dropLimit;
@@ -1963,20 +2077,17 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
 
     const b = rep.breaker, r = rep.relay;
     const th = thermalStart(rep);
+    const chainAll = chainDevices(rep).map(d => nf(d.In, 0)).join(' → ');
+    const chainSet = chainPairs(rep).length > 0;
     $('#protectTable').innerHTML = `<table>
       <thead><tr><th>Аппарат</th><th>Параметр</th><th>Проверка</th></tr></thead>
       <tbody>
         <tr><td>Автомат</td><td class="num">${nu(b.In, 0, 'А')}, ${b.type === 'mccb' ? 'MCCB ' + b.mag + '×' + t('Iн') : tf('кривая {c}', { c: b.curve })}</td><td>${rep.checks.breakerCurrent && rep.checks.breakerCable ? '<span class="badge ok">ок</span>' : '<span class="badge bad">нет</span>'}</td></tr>
-        <tr><td>Селективность</td><td class="num">${chain.links.length ? tf('аппаратов: {n}', { n: chain.devices.length }) + ' · ' + nfRatio(chain.links.reduce((m, l) => Math.min(m, l.ratio), Infinity)) + '×' : 'не задана'}</td><td>${!chain.links.length ? '<span class="badge ok">—</span>' : chain.worst === 'ok' ? '<span class="badge ok">ок</span>' : chain.worst === 'warn' ? '<span class="badge warn">граница</span>' : '<span class="badge bad">нет</span>'}</td></tr>
+        <tr><td>Селективность</td><td class="num">${chainSet ? chainAll + ' ' + t('А') : 'не задана'}</td><td>${rep.checks.breakerSel ? '<span class="badge ok">ок</span>' : '<span class="badge warn">проверить</span>'}</td></tr>
         <tr><td>Отсечка</td><td class="num">${nf(b.magTrip, 0)} А</td><td>${rep.checks.breakerMag ? '<span class="badge ok">ок</span>' : '<span class="badge bad">ложный пуск</span>'}</td></tr>
         <tr><td>Тепловая зона</td><td class="num">${th.trip != null ? tf('{tr} с / пуск {ts} с', { tr: nf(Math.max(th.trip, 0.02), 2), ts: th.tStart != null ? nf(th.tStart, 2) : '?' }) + (th.Ieq && th.Istart && Math.abs(th.Ieq - th.Istart) / Math.max(th.Istart, 1) > 0.03 ? ' · ' + tf('экв. {ieq} А', { ieq: nf(th.Ieq, 0) }) : '') : '—'}</td><td>${th.level === 'bad' ? '<span class="badge bad">расход</span>' : th.level === 'warn' ? '<span class="badge warn">граница</span>' : th.level === 'ok' ? '<span class="badge ok">ок</span>' : '—'}</td></tr>
         <tr><td>Icu</td><td class="num">${nf(b.icu, 0)} кА</td><td>${rep.checks.breakerIcu ? '<span class="badge ok">ок</span>' : '<span class="badge bad">мало</span>'}</td></tr>
         <tr><td>Тепловое реле</td><td class="num">${nf(r.lo, r.lo % 1 ? 1 : 0)}…${nf(r.hi, r.hi % 1 ? 1 : 0)} А</td><td><span class="badge ok">уставка ${nf(r.set, 1)} А</span></td></tr>
-        ${chain.devices.filter(d => d.idx > 0).map(d => {
-          const link = chain.links.find(l => l.hi.idx === d.idx);
-          const badge = !link ? '' : link.level === 'ok' ? '<span class="badge ok">' + nfRatio(link.ratio) + '×</span>' : link.level === 'warn' ? '<span class="badge warn">' + nfRatio(link.ratio) + '×</span>' : '<span class="badge bad">' + nfRatio(link.ratio) + '×</span>';
-          return `<tr><td>${tf('Вышестоящий {n}', { n: d.idx })}</td><td class="num">${nf(d.In, 0)} А · ${tf('отсечка {a} А', { a: nf(d.magMin, 0) })}</td><td>${badge}</td></tr>`;
-        }).join('')}
         <tr><td>Контактор</td><td class="num">${nf(rep.contactor.i, 0)} А / ${nf(rep.contactor.kw, 1)} кВт</td><td>${rep.checks.contactor ? '<span class="badge ok">ок</span>' : '<span class="badge bad">мало</span>'}</td></tr>
         <tr><td>Предохранитель</td><td class="num">aM ${nf(rep.fuse, 0)} А</td><td><span class="badge ok">рекоменд.</span></td></tr>
         <tr><td>I²t кабеля</td><td class="num">Smin ${nf(rep.sc.sMin, 1)} мм²</td><td>${rep.sc.ok ? '<span class="badge ok">ок</span>' : '<span class="badge warn">проверить</span>'}</td></tr>
@@ -1994,13 +2105,13 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     if (th.incomplete) chk.push([tf('Пуск завершён за {d} с', { d: nf(th.duration, 0) }), false]);
     else if (th.level) chk.push(['Пуск в тепловой зоне автомата', th.level !== 'bad']);
     if (th.duty) chk.push([tf('Тепловой запас при {n} пусках/час', { n: th.duty.starts }), th.duty.ok]);
-    if (chain.links.length) chk.push([tf('Селективность цепочки ({n} ап.)', { n: chain.devices.length }), chain.worst !== 'bad']);
     chk.push(
       ['Icu ≥ тока КЗ', rep.checks.breakerIcu],
       ['Термическая стойкость', rep.checks.sc],
       ['Контактор AC-3', rep.checks.contactor],
       ['Устойчивость при нагрузке', !rep.op.stalled]
     );
+    if (chainSet) chk.push([chainPairs(rep).length > 1 ? 'Селективность цепочки' : 'Селективность', rep.checks.breakerSel]);
     $('#checksBody').innerHTML = `<div class="point-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
       ${chk.map(x => `<div class="point-item ${x[1] ? 'accent' : 'bad'}"><div class="pl">${x[0]}</div><div class="pv" style="font-size:12px">${x[1] ? '✓ выполняется' : '× не выполняется'}</div></div>`).join('')}
     </div>`;
@@ -2375,11 +2486,24 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       fillBreakerCurves();
       $('#brkCurve').value = state.curve;
       syncSeg('#segBrk', state.breakerType);
+      fillUpstreamSelects();
       schedule();
     });
     $('#brkCurve').addEventListener('change', e => { state.curve = e.target.value; schedule(); });
     bindNum('vtcUpstream', 'upstreamIn', 0, 3000);
-    bindNum('vtcUpstream2', 'upstreamIn2', 0, 3000);
+    bindNum('vtcUpstream2', 'upstream2In', 0, 3000);
+    $('#vtcUpstreamSeries').addEventListener('change', e => {
+      state.upstreamSeries = e.target.value;
+      fillUpstreamCurveSelect('#vtcUpstreamCurve', state.upstreamSeries, state.upstreamCurve);
+      schedule();
+    });
+    $('#vtcUpstreamCurve').addEventListener('change', e => { state.upstreamCurve = e.target.value; schedule(); });
+    $('#vtcUpstream2Series').addEventListener('change', e => {
+      state.upstream2Series = e.target.value;
+      fillUpstreamCurveSelect('#vtcUpstream2Curve', state.upstream2Series, state.upstream2Curve);
+      schedule();
+    });
+    $('#vtcUpstream2Curve').addEventListener('change', e => { state.upstream2Curve = e.target.value; schedule(); });
     $('#motorHotStart').addEventListener('change', e => { state.motorHotStart = e.target.checked; schedule(); });
     bindNum('motorHotPct', 'motorHotPct', 0, 95);
     bindNum('motorCoolTau', 'motorCoolTau', 1, 180);
@@ -2764,7 +2888,6 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   function exportXlsx() {
     if (!lastRep || !MC.xlsx) return;
     const m = lastRep.motor, c = lastRep.cable, b = lastRep.breaker, op = lastRep.op;
-    const chain = selectivityChain(lastRep);
     const rnd = (v, d) => (typeof v === 'number' && isFinite(v) ? Math.round(v * Math.pow(10, d)) / Math.pow(10, d) : v);
     const modeName = { catalog: 'каталог', power: 'по мощности', current: 'по току', torque: 'по моменту' }[m.mode] || m.mode;
     const t1name = { capacitor: 'конденсаторный', split: 'с расщеплённой фазой', psc: 'PSC' }[m.motor1phType] || '';
@@ -2844,9 +2967,8 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       ['Кривая / уставка', b.type === 'mccb' ? b.mag + '×' + t('Iн') : b.curve, ''],
       ['Ток отсечки', b.magTrip, 'А'],
       ['Icu', b.icu, 'кА'],
-      ['Селективность', chain.links.length
-        ? nfRatio(chain.links.reduce((m, l) => Math.min(m, l.ratio), Infinity)) + '× · ' + (chain.worst === 'ok' ? 'обеспечена' : chain.worst === 'warn' ? 'на границе' : 'не обеспечена')
-        : 'не задана', ''],
+      ['Аппараты цепочки', chainDevices(lastRep).map(d => nf(d.In, 0)).join(' → ') + (chainDevices(lastRep).length > 1 ? ' ' + t('А') : ''), ''],
+      ['Селективность', chainPairs(lastRep).length ? (b.okSel ? 'обеспечена' : 'не обеспечена') : 'не задана', ''],
       ['Тепловое реле', lastRep.relay.lo + '…' + lastRep.relay.hi, 'А'],
       ['Контактор', lastRep.contactor.i + ' ' + t('А') + ' / ' + lastRep.contactor.kw, 'кВт'],
       ['Предохранитель aM', lastRep.fuse, 'А'],
