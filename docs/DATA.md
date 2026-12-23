@@ -95,7 +95,7 @@ X_CABLE         // 0,00008 Ом/м (0,08 Ом/км)
 
 В `MC.data`:
 
-- `BREAKERS` — MCB/MCCB (номиналы, кривые, `Icu`).
+- `BREAKERS` — ряд номиналов MCB/MCCB до 800 А; библиотека ВТХ (`src/vtc.js`) — IEK ВА47-29/ВА47-100, CHINT NB1-63/NM1-250/NM1-400/NM1-630/NM1-800, ABB S200/Tmax XT. Потолок: MCB 63 А, MCCB 800 А (CHINT NM1-800).
 - `CURVE_MAG` — кратности отсечки для B/C/D.
 - `CONTACTORS` — `{ i, kw }` (AC-3).
 - `THERMAL_RELAYS` — диапазоны.

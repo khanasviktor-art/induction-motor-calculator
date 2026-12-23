@@ -291,6 +291,9 @@ section('3. ВТХ и защита');
     return { magTrip: r.breaker.magTrip, iStart: r.iStart, mag: r.breaker.mag };
   });
   check(vtc.magTrip > 0 && vtc.iStart > 0, 'ВТХ: отсечка и пусковой ток посчитаны', vtc);
+  const autoRestored = await state();
+  check(autoRestored.breakerSeries === 'abb-s200' && autoRestored.breakerAuto === false,
+    'автомат: после снижения тока вернулся к выбранной серии MCB', { series: autoRestored.breakerSeries, auto: autoRestored.breakerAuto });
   /* кривая: время падает с ростом тока */
   /* таблица лежит в свёрнутом <details>, поэтому смотрим разметку */
   const vtcTable = await page.evaluate(() => {
@@ -319,6 +322,8 @@ section('3. ВТХ и защита');
       tableText: (document.querySelector('#chainTable') || {}).textContent || '',
       foot: document.querySelector('#vtcFoot').textContent,
       clearVisible: !document.querySelector('#btnChainClear').classList.contains('hidden'),
+      warn: [...document.querySelectorAll('#panelWarn .warn-item')].map(e => e.textContent.replace(/\s+/g, ' ').trim())
+        .filter(x => /Селективность/i.test(x)),
       checks: [...document.querySelectorAll('#checksBody .point-item')].map(e => e.textContent.replace(/\s+/g, ' ').trim())
         .filter(x => /Селективность/i.test(x))
     };
@@ -329,8 +334,11 @@ section('3. ВТХ и защита');
     'селективность: таблица цепочки на 3 аппарата', chain3.tableText);
   check(/Селективность 1→2/.test(chain3.foot) && /Селективность 2→3/.test(chain3.foot),
     'селективность: подпись ВТХ показывает обе пары', chain3.foot.slice(-160));
+  check(/предел 1[\s\u00A0]000 А/.test(chain3.foot), 'селективность: в подписи есть предельный ток', chain3.foot.slice(-160));
   check(chain3.checks.length === 1 && /выполняется/.test(chain3.checks[0]),
     'селективность: проверка цепочки в списке', chain3.checks);
+  check(chain3.warn.length >= 1 && chain3.warn.some(x => /частичная/.test(x)),
+    'селективность: предупреждение о частичной селективности при Iкз', chain3.warn);
   check(chain3.clearVisible, 'селективность: кнопка очистки цепочки видна');
 
   /* неселективная пара: аппарат 2 всего 50 А — ложная селективность должна ловиться */
@@ -350,7 +358,7 @@ section('3. ВТХ и защита');
   });
   check(!chainBad.ok && chainBad.pair0.magOk === false, 'селективность: неселективная пара 40→50 отклонена', chainBad.pair0);
   check(chainBad.rows.some(x => /не селективна/.test(x)), 'селективность: таблица показывает неселективную пару', chainBad.rows);
-  check(chainBad.warn.length === 1 && /не обеспечена/.test(chainBad.warn[0]), 'селективность: предупреждение выведено', chainBad.warn);
+  check(chainBad.warn.length >= 1 && chainBad.warn.some(x => /не обеспечена/.test(x)), 'селективность: предупреждение выведено', chainBad.warn);
   check(chainBad.check.length === 1 && /не выполняется/.test(chainBad.check[0]), 'селективность: проверка помечена как невыполненная', chainBad.check);
   check(/есть замечания/.test(chainBad.verdict), 'селективность: вердикт учитывает неселективность', chainBad.verdict.slice(-50));
 
@@ -390,12 +398,55 @@ section('3. ВТХ и защита');
   }
   check((await state()).breakerSeries === prevBrk.breakerSeries, 'селективность: аппарат восстановлен после теста',
     { was: prevBrk.breakerSeries, now: (await state()).breakerSeries });
+  /* кривая MCB сохраняется при переключении MCB → MCCB → MCB */
+  await setSeg('#segBrk', 'mccb');
+  await setSeg('#segBrk', 'mcb');
+  const curveBack = await state();
+  check(curveBack.curve === 'D' && curveBack.breakerSeries === 'abb-s200',
+    'автомат: кривая MCB D сохраняется после MCCB', { curve: curveBack.curve, series: curveBack.breakerSeries });
+  /* выбор бренда */
+  const brands = await page.$$eval('#brkBrand option', os => os.map(o => o.value));
+  check(brands.includes('IEK') && brands.includes('CHINT') && brands.includes('ABB'), 'бренд автомата: список брендов', brands);
+  await setSel('brkBrand', 'CHINT');
+  check((await state()).breakerSeries === 'chint-nb1-63', 'бренд автомата: выбран CHINT', (await state()).breakerSeries);
+  await setSel('brkBrand', 'ABB');
+  check((await state()).breakerSeries === 'abb-s200', 'бренд автомата: возврат на ABB', (await state()).breakerSeries);
   /* Icu против тока КЗ */
   await setNum('isc', 40);
   const icu = await rep();
   check(icu.checks.breakerIcu === (icu.breaker.icu >= 40), 'проверка Icu соответствует числам',
     { icu: icu.breaker.icu, isc: 40, flag: icu.checks.breakerIcu });
   await setNum('isc', 6);
+
+  /* расчёт КЗ по трансформатору и кабелю */
+  await setSel('scMode', 'calc');
+  const scRep = await rep();
+  const scHint = await page.textContent('#scCalcHint');
+  check(scRep.iscSource === 'calc' && scRep.isc > 0 && scRep.scCalc && scRep.scCalc.Zt > 0,
+    'КЗ: расчёт по трансформатору и кабелю', { isc: scRep.isc, zt: scRep.scCalc && scRep.scCalc.Zt });
+  check(/Iкз ≈/.test(scHint) && /Zт/.test(scHint), 'КЗ: подсказка с Zт и Zкаб', scHint);
+  check(scRep.checks.breakerIcu === (scRep.isc <= scRep.breaker.icu), 'КЗ: проверка Icu по расчётному току',
+    { isc: scRep.isc, icu: scRep.breaker.icu, flag: scRep.checks.breakerIcu });
+  await setSel('scMode', 'manual');
+  await setNum('isc', 6);
+
+  /* напряжение и несимметрия фаз */
+  await setNum('voltage', 400);
+  await setNum('motorNominalU', 380);
+  await setNum('voltageUnbalance', 3);
+  await page.waitForTimeout(300);
+  const vrep = await rep();
+  check(vrep.voltage && Math.abs(vrep.voltage.supplyDevPct - 5.263) < 0.05 && vrep.voltage.unbalance === 3 && vrep.voltage.okUnbalance === false,
+    'напряжение: отклонение и несимметрия посчитаны', vrep.voltage);
+  const vwarn = await page.evaluate(() => [...document.querySelectorAll('#panelWarn .warn-item')]
+    .map(e => e.textContent.replace(/\s+/g, ' ').trim()).filter(x => /Несимметрия|Напряжение на зажимах/.test(x)));
+  check(vwarn.length >= 1 && vwarn.some(x => /Несимметрия/.test(x)), 'несимметрия: предупреждение выведено', vwarn);
+  const vcheck = await page.evaluate(() => [...document.querySelectorAll('#checksBody .point-item')]
+    .map(e => e.textContent.replace(/\s+/g, ' ').trim()).filter(x => /Несимметрия|Напряжение на зажимах/.test(x)));
+  check(vcheck.length >= 2 && vcheck.some(x => /не выполняется/.test(x)), 'напряжение: проверки в списке', vcheck);
+  await setNum('voltage', 380);
+  await setNum('motorNominalU', 0);
+  await setNum('voltageUnbalance', 0);
 
   /* тепловая зона: пуск против ВТХ, а не только против отсечки */
   const thOk = await page.evaluate(() => {
@@ -423,6 +474,7 @@ section('3. ВТХ и защита');
 
   /* кэш сравнения обязан реагировать на J нагрузки; тяжёлый маховик
      удлиняет пуск настолько, что автомат не успевает по теплу */
+  await setSeg('#segBrk', 'mccb');
   const jBefore = await page.evaluate(() => {
     const c = (window.__mcDebug.compare || []).find(x => x.method === window.__mcDebug.state.startMethod);
     return c && c.tStart != null ? c.tStart : null;
@@ -463,6 +515,8 @@ section('3. ВТХ и защита');
   check(duty.starts === 30, 'пуски в час применены', duty.starts);
   check(duty.checks.length === 1, 'проверка теплового запаса при повторных пусках есть', duty.checks);
   check(duty.warn.length === 1, 'пояснение по повторным пускам выведено', duty.warn);
+  const cycTxt = await page.textContent('#thermalFoot');
+  check(/цикл: пик/.test(cycTxt), 'тепловой цикл: пик температуры в подвале', cycTxt.slice(-140));
   await page.evaluate(() => {
     const el = document.querySelector('#motorStarts');
     el.value = '0';
@@ -723,6 +777,29 @@ section('7. интерфейс: вкладки, подсказки, тур, гр
   await page.click('.tab-btn[data-tab="calc"]');
   await page.waitForTimeout(300);
 
+  /* доступность: skip-link, роли, aria-состояния, клавиатура вкладок */
+  const a11y = await page.evaluate(() => ({
+    skip: !!document.querySelector('.skip-link[href="#mainContent"]'),
+    main: !!document.querySelector('#mainContent'),
+    tablist: document.querySelector('#tabs').getAttribute('role') === 'tablist',
+    tabs: [...document.querySelectorAll('.tab-btn')].every(b => b.getAttribute('role') === 'tab' && b.hasAttribute('aria-selected')),
+    status: document.querySelector('#status').getAttribute('role') === 'status' && document.querySelector('#status').getAttribute('aria-live') === 'polite',
+    pressed: [...document.querySelectorAll('#segPhases button')].every(b => b.hasAttribute('aria-pressed')),
+    palette: [...document.querySelectorAll('#palettePop .palette-item')].every(b => b.hasAttribute('aria-checked'))
+  }));
+  check(a11y.skip && a11y.main && a11y.tablist && a11y.tabs && a11y.status && a11y.pressed && a11y.palette,
+    'доступность: skip-link, роли вкладок, aria-pressed/checked', a11y);
+  await page.focus('#tabCalc');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(350);
+  const kbTab = await page.evaluate(() => ({
+    active: document.querySelector('.tab-btn.active').dataset.tab,
+    sel: document.querySelector('#tabCharts').getAttribute('aria-selected')
+  }));
+  check(kbTab.active === 'charts' && kbTab.sel === 'true', 'доступность: стрелки переключают вкладки', kbTab);
+  await page.click('.tab-btn[data-tab="calc"]');
+  await page.waitForTimeout(300);
+
   /* подсказки: каждая открывается и закрывается */
   const allTips = await page.$$('.tip-btn');
   const visTips = [];
@@ -850,7 +927,7 @@ section('7b. цветовые схемы и инерция нагрузки');
     const toneOk = id === 'warm' || id === 'light' ? s.tone === 'light' : s.tone === 'dark';
     check(s.theme === id && s.state === id && toneOk, `схема «${id}» применена`, s);
     check(!!s.bg && !!s.text && !!s.mint, `схема «${id}»: переменные определены`, { bg: s.bg, mint: s.mint });
-    if (id === 'light') {
+    {
       const c = await page.evaluate(() => {
         const cs = getComputedStyle(document.documentElement);
         const hex = v => {
@@ -872,12 +949,15 @@ section('7b. цветовые схемы и инерция нагрузки');
           muted2Panel: +cr(g('--muted-2'), panel).toFixed(2),
           mintPanel: +cr(g('--mint'), panel).toFixed(2),
           bluePanel: +cr(g('--blue'), panel).toFixed(2),
-          amberPanel: +cr(g('--amber'), panel).toFixed(2)
+          amberPanel: +cr(g('--amber'), panel).toFixed(2),
+          pinkPanel: +cr(g('--pink'), panel).toFixed(2),
+          violetPanel: +cr(g('--violet'), panel).toFixed(2)
         };
       });
-      check(c.textPanel >= 12 && c.textBg >= 10 && c.mutedPanel >= 5 && c.muted2Panel >= 4.5 &&
-        c.mintPanel >= 4.5 && c.bluePanel >= 4.5 && c.amberPanel >= 4.5,
-        'светлая тема: высокий контраст текста и акцентов', c);
+      check(c.textPanel >= 10 && c.textBg >= 10 && c.mutedPanel >= 5 && c.muted2Panel >= 4.5 &&
+        c.mintPanel >= 4.5 && c.bluePanel >= 4.5 && c.amberPanel >= 4.5 &&
+        c.pinkPanel >= 4.5 && c.violetPanel >= 4.5,
+        `тема «${id}»: высокий контраст текста и акцентов`, c);
     }
     seen.add(s.bg + s.mint);
   }

@@ -78,7 +78,7 @@ MC.xlsx    // build(sheets)
 - `torque`, `currentAt`, `solveSlip`, `peakTorque`.
 - `operatingPoint`, `loadSweep`.
 - `selectCable`, `voltageDrop`, `selectBreaker`, `selectContactor`, `selectThermal`, `selectFuse`.
-- `scCheck`, `buildReport`.
+- `scCheck`, `shortCircuit` (Zт + Zкаб → Iкз), `thermalCycle` (повторные пуски), `nominalMotorVoltage`, `buildReport`.
 - `startingCurrent`, `nextUp/nextDown`.
 
 ### `thermal.js`
@@ -155,9 +155,12 @@ MC.xlsx    // build(sheets)
   jMotor, motorClass, tauMotor, motorAmbient,
   loadType, loadPct, jExtra,
   cable: { standard, material, insulation, laying, length, ambient, group, loaded, parallel, considerStartDrop, startDropLimit, dropLimit },
-  startMethod, breakerType, curve, mccbMag,
+  startMethod, breakerType, curve, mccbMag, mcbCurve,
+  breakerAuto, breakerPreferredSeries, breakerPreferredType, breakerPreferredCurve,
   upstreamIn, upstreamSeries, upstreamCurve,
-  upstream2In, upstream2Series, upstream2Curve, isc,
+  upstream2In, upstream2Series, upstream2Curve,
+  isc, scMode, scTrafoKva, scUkPct, scPkKw,
+  voltageUnbalance, motorNominalU,
   sim: { tSwitch, tRamp, uStart, iLimit, speed, overlay },
   tab, theme
 }
@@ -240,8 +243,9 @@ startSim()
 - Тёмная/светлая/авто тема: `html[data-theme]` + CSS-переменные.
 - Подсказки: `TIPS` по id поля/результата; иконка «i»; на десктопе появляется при hover, на тач — по tap.
 - Мастер-тур: 8 шагов, `localStorage`, кнопка «?» и кнопка в справочнике.
-- Отчёт: новое окно, inline CSS, 5 PNG графиков, авто-печать; в разделе ВТХ — таблица селективности цепочки аппаратов.
-- ВТХ: селекторы серии/кривой/номинала для аппаратов 2 и 3, лог-лог график с тепловыми кривыми и полосами отсечки всех аппаратов, таблица «аппарат — номинал — отсечка — вывод».
+- Отчёт: новое окно, inline CSS, 5 PNG графиков, авто-печать; в разделе ВТХ — таблица селективности цепочки аппаратов с предельным током.
+- ВТХ: выбор бренда/серии/кривой/номинала, селекторы для аппаратов 2 и 3, лог-лог график с тепловыми кривыми и полосами отсечки всех аппаратов, таблица «аппарат — номинал — отсечка — предел — вывод».
+- Доступность: skip-link, роли вкладок (`tablist`/`tab`/`tabpanel`), `aria-selected`/`aria-pressed`/`aria-checked`, `aria-expanded` для палитры и мобильной панели, `role="status"` у статуса, видимый `:focus-visible`, поддержка `prefers-reduced-motion`.
 - XLSX/CSV: Blob + `<a download>`.
 - Проект: JSON `{version, savedAt, state}`; загрузка через `<input type=file>`.
 

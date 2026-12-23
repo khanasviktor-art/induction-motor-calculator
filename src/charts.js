@@ -8,11 +8,11 @@
   const FONT_UI = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
   const THEMES = {
     dark: {
-      grid: 'rgba(255,255,255,0.055)', gridStrong: 'rgba(255,255,255,0.10)',
-      axis: 'rgba(255,255,255,0.16)', text: '#8fa0b8', textBright: '#c8d4e4',
-      tooltipBg: 'rgba(12,17,25,0.94)', tooltipBorder: 'rgba(255,255,255,0.14)',
-      refLine: 'rgba(255,180,84,0.5)', refText: 'rgba(255,180,84,0.8)',
-      panel: '#0f1620'
+      grid: 'rgba(255,255,255,0.08)', gridStrong: 'rgba(255,255,255,0.14)',
+      axis: 'rgba(255,255,255,0.28)', text: '#9aabc0', textBright: '#eef4fc',
+      tooltipBg: 'rgba(12,17,25,0.96)', tooltipBorder: 'rgba(255,255,255,0.22)',
+      refLine: 'rgba(255,192,106,0.65)', refText: 'rgba(255,192,106,0.95)',
+      panel: '#0f141d'
     },
     light: {
       grid: 'rgba(11,20,32,0.10)', gridStrong: 'rgba(11,20,32,0.18)',
@@ -22,24 +22,24 @@
       panel: '#ffffff'
     },
     graphite: {
-      grid: 'rgba(255,255,255,0.05)', gridStrong: 'rgba(255,255,255,0.09)',
-      axis: 'rgba(255,255,255,0.15)', text: '#8d969f', textBright: '#cfd6dd',
-      tooltipBg: 'rgba(20,23,26,0.95)', tooltipBorder: 'rgba(255,255,255,0.13)',
-      refLine: 'rgba(240,178,90,0.5)', refText: 'rgba(240,178,90,0.82)',
+      grid: 'rgba(255,255,255,0.075)', gridStrong: 'rgba(255,255,255,0.13)',
+      axis: 'rgba(255,255,255,0.26)', text: '#a3adb7', textBright: '#f2f4f7',
+      tooltipBg: 'rgba(20,23,26,0.96)', tooltipBorder: 'rgba(255,255,255,0.2)',
+      refLine: 'rgba(245,189,106,0.65)', refText: 'rgba(245,189,106,0.95)',
       panel: '#1a1e22'
     },
     ocean: {
-      grid: 'rgba(190,225,255,0.06)', gridStrong: 'rgba(190,225,255,0.11)',
-      axis: 'rgba(190,225,255,0.17)', text: '#7f9cb5', textBright: '#cfe4f6',
-      tooltipBg: 'rgba(9,26,41,0.95)', tooltipBorder: 'rgba(190,225,255,0.14)',
-      refLine: 'rgba(255,196,107,0.52)', refText: 'rgba(255,196,107,0.85)',
+      grid: 'rgba(190,225,255,0.08)', gridStrong: 'rgba(190,225,255,0.15)',
+      axis: 'rgba(190,225,255,0.28)', text: '#9bb7cf', textBright: '#eaf5ff',
+      tooltipBg: 'rgba(9,26,41,0.96)', tooltipBorder: 'rgba(190,225,255,0.22)',
+      refLine: 'rgba(255,208,127,0.65)', refText: 'rgba(255,208,127,0.95)',
       panel: '#0f2438'
     },
     warm: {
-      grid: 'rgba(60,45,25,0.07)', gridStrong: 'rgba(60,45,25,0.13)',
-      axis: 'rgba(60,45,25,0.22)', text: '#6b6154', textBright: '#2a2620',
-      tooltipBg: 'rgba(255,253,248,0.97)', tooltipBorder: 'rgba(60,45,25,0.15)',
-      refLine: 'rgba(168,106,18,0.55)', refText: 'rgba(140,88,12,0.9)',
+      grid: 'rgba(40,30,20,0.10)', gridStrong: 'rgba(40,30,20,0.18)',
+      axis: 'rgba(40,30,20,0.34)', text: '#55493c', textBright: '#1f1a14',
+      tooltipBg: 'rgba(255,253,248,0.98)', tooltipBorder: 'rgba(40,30,20,0.24)',
+      refLine: 'rgba(138,85,8,0.65)', refText: 'rgba(120,74,4,0.95)',
       panel: '#fffdf8'
     }
   };
@@ -726,11 +726,11 @@
   root.MC.getChartTheme = function () { return THEME; };
   root.MC.CHART_THEMES = THEMES;
   root.MC.PALETTES = {
-    dark: { mint: '#46e0a5', blue: '#5aa9ff', amber: '#ffb454', pink: '#ff6b8b', violet: '#b98bff', cyan: '#4fd8e8', gray: '#8fa0b8', lime: '#c6e75a', overlay: '#ff9f5a' },
+    dark: { mint: '#5cf0b8', blue: '#6fb8ff', amber: '#ffc06a', pink: '#ff7f9c', violet: '#c6a0ff', cyan: '#5fe3f0', gray: '#9aabc0', lime: '#d2f06a', overlay: '#ffa45f' },
     light: { mint: '#077352', blue: '#1a5fb0', amber: '#8a5606', pink: '#b32648', violet: '#5b3bb0', cyan: '#0a6b80', gray: '#4f6176', lime: '#556f08', overlay: '#9c4f0c' },
-    graphite: { mint: '#8fd6b4', blue: '#7fb2ff', amber: '#f0b25a', pink: '#ff8a9b', violet: '#b9a0ff', cyan: '#8fd8e0', gray: '#a3adb6', lime: '#c9dd7a', overlay: '#ff9f5a' },
-    ocean: { mint: '#4be0d0', blue: '#6fb3ff', amber: '#ffc46b', pink: '#ff7f9e', violet: '#a99bff', cyan: '#5fe3f0', gray: '#8fa8bf', lime: '#c2e26a', overlay: '#ffa45f' },
-    warm: { mint: '#b1682f', blue: '#3a6ea5', amber: '#a86a12', pink: '#c94a5f', violet: '#7c5aa8', cyan: '#217f8c', gray: '#7d7264', lime: '#6f7a1a', overlay: '#b25a1e' }
+    graphite: { mint: '#9ee0c0', blue: '#8fc0ff', amber: '#f5bd6a', pink: '#ff9aa9', violet: '#c6b0ff', cyan: '#9fe3ea', gray: '#a3adb7', lime: '#d4e88a', overlay: '#ffa45f' },
+    ocean: { mint: '#5ff0e0', blue: '#82c0ff', amber: '#ffd07f', pink: '#ff93ad', violet: '#b8abff', cyan: '#6ff0f8', gray: '#9bb7cf', lime: '#cfe87a', overlay: '#ffb06a' },
+    warm: { mint: '#9a4f1c', blue: '#2f5f96', amber: '#8a5508', pink: '#b02e47', violet: '#654596', cyan: '#1f6f7a', gray: '#6f6252', lime: '#5f6b12', overlay: '#8f4a12' }
   };
   root.MC.CHART_COLORS = Object.assign({}, root.MC.PALETTES.dark);
 })(typeof globalThis !== 'undefined' ? globalThis : this);

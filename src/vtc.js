@@ -33,6 +33,24 @@
       source: 'https://chintglobal.mx/catalogos/NM1.pdf'
     },
     {
+      id: 'chint-nm1-400', brand: 'CHINT', series: 'NM1-400', type: 'mccb',
+      standard: 'IEC 60947-2', ratings: [225, 250, 315, 350, 400], icu: 65,
+      curves: ['TMD'], mag: { TMD: [10, 10] },
+      source: 'https://chintglobal.mx/catalogos/NM1.pdf'
+    },
+    {
+      id: 'chint-nm1-630', brand: 'CHINT', series: 'NM1-630', type: 'mccb',
+      standard: 'IEC 60947-2', ratings: [400, 500, 630], icu: 75,
+      curves: ['TMD'], mag: { TMD: [10, 10] },
+      source: 'https://chintglobal.mx/catalogos/NM1.pdf'
+    },
+    {
+      id: 'chint-nm1-800', brand: 'CHINT', series: 'NM1-800', type: 'mccb',
+      standard: 'IEC 60947-2', ratings: [630, 700, 800], icu: 85,
+      curves: ['TMD'], mag: { TMD: [10, 10] },
+      source: 'https://chintglobal.mx/catalogos/NM1.pdf'
+    },
+    {
       id: 'abb-s200', brand: 'ABB', series: 'S200', type: 'mcb',
       standard: 'IEC 60898-1', ratings: [6, 10, 16, 20, 25, 32, 40, 50, 63], icu: 6,
       curves: ['B', 'C', 'D', 'K', 'Z'], mag: { B: [3, 5], C: [5, 10], D: [10, 20], K: [10, 14], Z: [2, 3] },
@@ -114,37 +132,60 @@
   }
 
   /* Тепловая селективность: на токах от порога тепловой защиты нижестоящего
-     аппарата до его нижней границы отсечки кривая вышестоящего должна лежать
-     выше (время срабатывания больше) с запасом 1,25. Если вышестоящий при
-     таком токе по теплу не отключается вовсе — это запас, а не проблема. */
+     аппарата до нижней границы отсечки вышестоящего кривая вышестоящего должна
+     лежать выше (время срабатывания больше) с запасом 1,25. Сэмплируем опорные
+     точки обеих кривых и середины между ними, чтобы не пропустить пересечение.
+     Возвращает также предельный ток тепловой селективности. */
   function thermalSelectivity(down, up) {
-    if (!down.series || !up.series) return { ok: true, ratio: null };
+    const uMag = up.mag && up.mag.length ? up.mag : [10, 10];
+    const ImUmin = uMag[0] * up.In;
+    if (!down.series || !up.series) return { ok: true, ratio: null, limit: ImUmin };
     const d = curveOf(down), u = curveOf(up);
     const dPts = thermalPoints(d.s, d.curve, down.In);
-    const dm = down.mag && down.mag.length ? down.mag : (d.s.mag[d.curve] || [10, 10]);
+    const uPts = thermalPoints(u.s, u.curve, up.In);
     const i0 = dPts[0][0];
-    const i1 = Math.max(i0 * 1.001, Math.min(dm[0] * down.In, dPts[dPts.length - 1][0]));
-    let worst = Infinity;
-    const N = 12;
-    for (let k = 0; k <= N; k++) {
-      const I = i0 * Math.pow(i1 / i0, k / N);
+    const iEnd = Math.max(i0 * 1.001, ImUmin);
+    const samples = [];
+    const N = 24;
+    for (let k = 0; k <= N; k++) samples.push(i0 * Math.pow(iEnd / i0, k / N));
+    dPts.forEach(p => { if (p[0] >= i0 && p[0] <= iEnd) samples.push(p[0]); });
+    uPts.forEach(p => { if (p[0] >= i0 && p[0] <= iEnd) samples.push(p[0]); });
+    samples.sort((a, b) => a - b);
+    const uniq = [];
+    samples.forEach(v => { if (!uniq.length || v > uniq[uniq.length - 1] * 1.0001) uniq.push(v); });
+    const mids = [];
+    for (let i = 0; i < uniq.length - 1; i++) mids.push(Math.sqrt(uniq[i] * uniq[i + 1]));
+    const all = uniq.concat(mids).sort((a, b) => a - b);
+    let worst = Infinity, crossing = null;
+    for (const I of all) {
       const td = thermalTripTime(d.s, d.curve, down.In, I);
       if (td == null || !(td > 0)) continue;
       const tu = thermalTripTime(u.s, u.curve, up.In, I);
       if (tu == null) continue;
-      if (!(tu > 0)) { worst = 0; break; }
-      if (tu / td < worst) worst = tu / td;
+      if (!(tu > 0)) { worst = 0; crossing = I; break; }
+      const r = tu / td;
+      if (r < worst) worst = r;
+      if (r < 1.25 && crossing == null) crossing = I;
     }
-    return { ok: worst === Infinity || worst >= 1.25, ratio: isFinite(worst) ? worst : null };
+    return {
+      ok: worst === Infinity || worst >= 1.25,
+      ratio: isFinite(worst) ? worst : null,
+      limit: crossing != null ? crossing : ImUmin
+    };
   }
 
   /* Селективность пары «нижестоящий → вышестоящий»:
      - отсечка: нижняя граница отсечки вышестоящего ≥ 1,25 × верхней границы
        отсечки нижестоящего (иначе зоны перекрываются и возможен ложный расход);
-     - тепловая зона: сравнение кривых на всём диапазоне токов до отсечки. */
+     - тепловая зона: сравнение кривых на диапазоне до отсечки вышестоящего;
+     - limit — предельный ток полной селективности (А), limitOk — не превышает ли
+       его расчётный ток КЗ Isc (кА). */
   function selectivity(down, up, Isc) {
     if (!down || !up || !(up.In > 0)) {
-      return { ok: true, magOk: true, thermalOk: true, ratio: 0, ratingRatio: 0, thermalRatio: null };
+      return {
+        ok: true, magOk: true, thermalOk: true, ratio: 0, ratingRatio: 0, thermalRatio: null,
+        limit: 0, limitOk: true, iscA: 0, thermalLimit: null
+      };
     }
     const dMag = down.mag && down.mag.length ? down.mag : [10, 10];
     const uMag = up.mag && up.mag.length ? up.mag : [10, 10];
@@ -154,6 +195,8 @@
     const ratingRatio = up.In / Math.max(down.In, 1e-9);
     const magOk = ratio >= 1.25;
     const thermal = thermalSelectivity(down, up);
+    const limit = Math.min(ImUmin, thermal.limit != null ? thermal.limit : ImUmin);
+    const iscA = +Isc > 0 ? +Isc * 1000 : 0;
     return {
       ok: magOk && thermal.ok,
       magOk: magOk,
@@ -161,6 +204,10 @@
       ratio: ratio,
       ratingRatio: ratingRatio,
       thermalRatio: thermal.ratio,
+      limit: limit,
+      limitOk: !iscA || iscA <= limit * 1.0001,
+      iscA: iscA,
+      thermalLimit: thermal.limit,
       ImDownMin: ImDmin, ImDownMax: ImDmax,
       ImUpMin: ImUmin, ImUpMax: ImUmax
     };
@@ -168,7 +215,8 @@
 
   /* Цепочка аппаратов: [нижестоящий, вышестоящий 1, вышестоящий 2].
      Аппараты без номинала (In = 0) игнорируются; вышестоящий 2 учитывается,
-     только если задан вышестоящий 1. ok — селективна каждая пара подряд. */
+     только если задан вышестоящий 1. ok — селективна каждая пара подряд;
+     limit — предельный ток полной селективности всей цепочки. */
   function chain(down, ups, Isc) {
     const list = [down];
     const arr = (ups || []).filter(u => u && u.In > 0);
@@ -179,7 +227,15 @@
       const r = selectivity(list[i], list[i + 1], Isc);
       pairs.push(Object.assign({ from: i, to: i + 1 }, r));
     }
-    return { devices: list, pairs: pairs, ok: pairs.every(p => p.ok) };
+    const limit = pairs.length ? Math.min.apply(null, pairs.map(p => p.limit)) : 0;
+    const iscA = +Isc > 0 ? +Isc * 1000 : 0;
+    return {
+      devices: list, pairs: pairs,
+      ok: pairs.every(p => p.ok),
+      limit: limit,
+      limitOk: pairs.every(p => p.limitOk),
+      iscA: iscA
+    };
   }
 
   MC.vtc = { SERIES, get, list, thermalPoints, thermalTripTime, pickIn, selectivity, device, chain };

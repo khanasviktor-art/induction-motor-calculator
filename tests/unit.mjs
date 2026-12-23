@@ -124,6 +124,55 @@ const brOther = E.selectBreaker(30, 200, {
 check(brOther.chain.devices[1].curve === 'D' && brOther.chain.devices[1].series === 'chint-nb1-63',
   'автомат: другая серия наследует кривую нижестоящего', brOther.chain.devices[1]);
 
+/* Предельный ток селективности и каталог CHINT до 800 А */
+const selLim = V.selectivity(d40, u100, 6);
+check(near(selLim.limit, 1000, 0.001), 'селективность: предел 1000 А для 40→100 D', selLim.limit);
+check(selLim.limitOk === false, 'селективность: при Iкз 6 кА пара частичная');
+check(V.selectivity(d40, u100, 0.5).limitOk === true, 'селективность: при Iкз 0,5 кА полная');
+const chainLim = V.chain(d40, [u100, u250], 6);
+check(near(chainLim.limit, 1000, 0.001) && chainLim.limitOk === false, 'цепочка: общий предел селективности');
+check(V.list().some(s => s.id === 'chint-nm1-800' && Math.max(...s.ratings) === 800), 'каталог: CHINT NM1-800 до 800 А');
+const brBig = E.selectBreaker(564, 564 * 5.5, {
+  startMethod: 'dol', curve: 'D', type: 'mcb', series: 'abb-s200', magSet: 10, phases: 3
+});
+check(brBig.series === 'chint-nm1-800' && brBig.In === 700 && brBig.type === 'mccb',
+  'автомат: 315 кВт автоматически переходит на CHINT NM1-800', { series: brBig.series, In: brBig.In });
+const brMid = E.selectBreaker(355, 355 * 6, {
+  startMethod: 'dol', curve: 'D', type: 'mcb', series: 'abb-s200', magSet: 10, phases: 3
+});
+check(brMid.series === 'chint-nm1-630' && brMid.In === 500, 'автомат: 200 кВт → CHINT NM1-630 500 А',
+  { series: brMid.series, In: brMid.In });
+
+/* Расчёт тока КЗ по трансформатору и кабелю */
+const sc = E.shortCircuit({ voltage: 400, scTrafoKva: 1000, scUkPct: 6, scPkKw: 10 },
+  { section: 6, length: 50, material: 'cu', parallel: 1 }, { phases: 3 });
+check(near(sc.Zt, 0.0096, 0.001), 'КЗ: Zт трансформатора', sc.Zt);
+check(near(sc.Rt, 0.0016, 0.001), 'КЗ: Rт трансформатора', sc.Rt);
+check(near(sc.Rc, 0.145833, 0.001), 'КЗ: R кабеля (20 °C)', sc.Rc);
+check(sc.IscKa > 1 && sc.IscKa < 2 && near(sc.IscKa, 1.56, 0.03), 'КЗ: ток при 400 В / 1000 кВА / 50 м', sc.IscKa);
+const sc1 = E.shortCircuit({ voltage: 230, scTrafoKva: 1000, scUkPct: 6, scPkKw: 10 },
+  { section: 6, length: 20, material: 'cu', parallel: 1 }, { phases: 1 });
+check(finite(sc1.IscKa) && sc1.IscKa > 0, 'КЗ: однофазный расчёт конечен', sc1.IscKa);
+
+/* Напряжение, несимметрия и тепловой цикл */
+const repV = E.buildReport(Object.assign({}, cfg, {
+  voltage: 400, motorNominalU: 380, voltageUnbalance: 2, scMode: 'manual'
+}));
+check(near(repV.voltage.supplyDevPct, 5.263, 0.01), 'напряжение: отклонение от номинала', repV.voltage.supplyDevPct);
+check(near(repV.voltage.tempRiseFactor, 1.08, 0.001), 'несимметрия: множитель нагрева 1,08', repV.voltage.tempRiseFactor);
+check(near(repV.voltage.derate, 0.96225, 0.005), 'несимметрия: derate', repV.voltage.derate);
+check(repV.voltage.okUnbalance === true, 'несимметрия 2 % в допуске');
+const repV3 = E.buildReport(Object.assign({}, cfg, { voltageUnbalance: 3 }));
+check(repV3.voltage.okUnbalance === false, 'несимметрия 3 % вне допуска');
+check(E.nominalMotorVoltage(m, {}) === 380 && E.nominalMotorVoltage(Object.assign({}, m, { conn: 'Y' }), {}) === 660,
+  'номинальное напряжение по каталогу и схеме');
+check(E.nominalMotorVoltage(m, { motorNominalU: 400 }) === 400, 'номинальное напряжение: ручное переопределение');
+const cyc = E.thermalCycle(m, { startsPerHour: 6, tStart: 2, Ieq: 100 });
+check(cyc && cyc.Tpeak > m.tempAmbient && cyc.Tpeak >= cyc.Tmin, 'тепловой цикл: пик и минимум температуры', cyc);
+check(E.thermalCycle(m, { startsPerHour: 0 }) === null, 'тепловой цикл: без пусков не считается');
+const cyc2 = E.thermalCycle(m, { startsPerHour: 30, tStart: 2, Ieq: 100 });
+check(cyc2.Tpeak > cyc.Tpeak, 'тепловой цикл: больше пусков — выше пик');
+
 const th = T.start({
   breaker: { In: 32, series: 'abb-s200', curve: 'C' }, seriesId: 'abb-s200', Istart: 200,
   cmp: { tStart: 2, ieq: 100, stalled: false, duration: 25, nEnd: 1460 }, startsPerHour: 0

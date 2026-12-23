@@ -28,8 +28,11 @@ For engineers and electricians who need a quick check of a motor and its feeder:
 
 **Protection and time-current curves**
 - MCB (B/C/D) or MCCB with adjustable trip, Icu, thermal relay, contactor, aM fuse, RCD.
-- Curve library: IEK ВА47-29/ВА47-100, CHINT NB1-63/NM1-250, ABB S200/Tmax XT — log-log chart, trip band, cable, a chain of up to 3 devices.
-- **Selectivity of a 2–3 device chain**: each device has its own rating, series and curve; pairs are checked by instantaneous trip and thermal zone, with a "device — rating — trip — conclusion" table on screen and in the PDF.
+- Curve library: IEK ВА47-29/ВА47-100, CHINT NB1-63/NM1-250/NM1-400/NM1-630/NM1-800, ABB S200/Tmax XT — log-log chart, trip band, cable, a chain of up to 3 devices. Ceiling: MCB 63 A, MCCB 800 A; brand selection (IEK/CHINT/ABB), automatic switch to a higher MCCB series and return to the selected series.
+- **Selectivity of a 2–3 device chain**: each device has its own rating, series and curve; pairs are checked by instantaneous trip and thermal zone, selectivity limit current against Isc, with a "device — rating — trip — limit — conclusion" table on screen and in the PDF.
+- **Short-circuit current**: manual or calculated from the transformer (Sn, uk, Pk) and the selected cable; Icu and I²t checks use the calculated current.
+- **Voltage and unbalance**: terminal voltage deviation from rated (±5/±10 %) and phase unbalance with heating and load-derating estimate.
+- **Thermal cycle**: peak temperature for repeated starts using start time, rms current and cooling.
 - **Starting check against the thermal zone**: the start point is compared with the breaker's thermal curve using the rms starting current (∫I²dt/t), not the peak — "passes", "at the edge", "outside the zone". Plus a thermal margin for repeated starts.
 - Motor thermal model: hot/cold start, overload class 10/20/30, starts per hour, cooling time constant.
 
@@ -46,7 +49,8 @@ For engineers and electricians who need a quick check of a motor and its feeder:
 
 **Interface**
 - Russian and English (RU/EN in the header): units, decimal separator, chart labels, report, XLSX.
-- Five color schemes: dark, light, "Graphite", "Ocean", "Warm paper" + "system".
+- Five color schemes: dark, light, "Graphite", "Ocean", "Warm paper" + "system"; increased contrast of text, borders and accents in all schemes.
+- Accessibility: skip link, tab roles and aria states, arrow-key tab switching, visible focus, `prefers-reduced-motion`.
 - Sidebar parameter blocks are numbered cards; tooltips on every field; first-run tour; mobile layout.
 
 ## Quick start
@@ -114,11 +118,11 @@ Short list; the full one is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md) (Russi
 
 ```bash
 npm test              # build + full suite
-npm run test:deep     # deep run only (646 checks)
+npm run test:deep     # deep run only (666 checks)
 ```
 
-- Node unit tests for the core (`tests/unit.mjs`, 57 checks) plus Playwright in real Chrome: 15 static scenarios, 5 starting methods, overlay, single phase, tour, tooltips, themes, XLSX/CSV, project, report, zoom, mobile drawer.
-- `tests/deep.mjs` — 646 checks: 58 combinations of phases × modes × starting methods × MCB/MCCB, physical invariants, curves, thermal zone and 2–3 device chain selectivity, exports, persistence, boundaries and errors, UI, performance, and numeric baselines of 15 states.
+- Node unit tests for the core (`tests/unit.mjs`, 79 checks) plus Playwright in real Chrome: 15 static scenarios, 5 starting methods, overlay, single phase, tour, tooltips, themes, XLSX/CSV, project, report, zoom, mobile drawer.
+- `tests/deep.mjs` — 666 checks: 58 combinations of phases × modes × starting methods × MCB/MCCB, physical invariants, curves, thermal zone and 2–3 device chain selectivity, short-circuit calculation, voltage/unbalance, thermal cycle, accessibility, contrast of all themes, exports, persistence, boundaries and errors, UI, performance, and numeric baselines of 15 states.
 - i18n: no Cyrillic left in EN mode (tabs, tooltips, canvas, report, XLSX); switching back to RU restores the text.
 - `tests/desktop.mjs` — 24 checks of the packaged exe, including real CSV/XLSX/PNG/PDF files on disk.
 

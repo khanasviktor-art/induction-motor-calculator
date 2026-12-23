@@ -134,7 +134,7 @@ try {
     return c.height <= b.height + 0.5 && c.width <= b.width + 0.5 && c.bottom <= n.top + 0.5;
   }), 'ВТХ: canvas вылезает за блок и наезжает на следующую панель');
   const seriesOpts = await page.$$eval('#brkSeries option', os => os.map(o => o.value));
-  check(seriesOpts.length === 6, 'ВТХ: не 6 серий');
+  check(seriesOpts.length === 9 && seriesOpts.includes('chint-nm1-800'), 'ВТХ: 9 серий, включая CHINT NM1-800');
   await page.selectOption('#brkSeries', 'iek-ba47-29');
   await page.waitForTimeout(500);
   check(await page.evaluate(() => window.__mcDebug.rep.breaker.brand) === 'IEK', 'ВТХ: серия не применилась');
@@ -375,9 +375,11 @@ try {
   await m.page.click('#btnMenu');
   await m.page.waitForTimeout(350);
   check(await m.page.$eval('body', e => e.classList.contains('drawer-open')), 'мобильный drawer');
+  check(await m.page.$eval('#btnMenu', e => e.getAttribute('aria-expanded')) === 'true', 'мобильный drawer: aria-expanded=true');
   await m.page.click('#drawerClose');
   await m.page.waitForTimeout(300);
   check(!(await m.page.$eval('body', e => e.classList.contains('drawer-open'))), 'drawer не закрылся');
+  check(await m.page.$eval('#btnMenu', e => e.getAttribute('aria-expanded')) === 'false', 'мобильный drawer: aria-expanded=false');
   failed += reportErrors(m.errors) ? 0 : 1;
   await m.ctx.close();
 

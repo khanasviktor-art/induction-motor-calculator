@@ -553,11 +553,17 @@
     const sm = opt.startMethod;
     const rise = sm === 'vfd' ? 1.10 : (sm === 'yd' || sm === 'soft' || sm === 'autotr') ? 1.15 : 1.25;
     let needed = Iwork * (s.type === 'mcb' ? rise : 1.2);
-    if (s.type === 'mcb' && needed > Math.max.apply(null, s.ratings)) {
-      const alt = V.list().find(x => x.type === 'mccb' && x.brand === s.brand && Math.max.apply(null, x.ratings) >= needed)
-        || V.list().find(x => x.type === 'mccb' && Math.max.apply(null, x.ratings) >= needed)
-        || V.list().find(x => x.type === 'mccb');
-      if (alt) { s = V.get(alt.id); needed = Iwork * 1.2; }
+    const maxOf = x => Math.max.apply(null, x.ratings);
+    if (needed > maxOf(s)) {
+      const all = V.list();
+      const mccbs = all.filter(x => x.type === 'mccb');
+      const alt = mccbs.find(x => x.brand === s.brand && maxOf(x) >= needed)
+        || mccbs.find(x => maxOf(x) >= needed)
+        || mccbs.slice().sort((a, b) => maxOf(b) - maxOf(a))[0];
+      if (alt) {
+        s = V.get(alt.id);
+        if (s.type === 'mccb') needed = Iwork * 1.2;
+      }
     }
     const type = s.type;
     const In = V.pickIn(s, needed);
@@ -565,7 +571,7 @@
     if (type === 'mccb') {
       mag = +opt.magSet || 10;
     } else {
-      curve = s.curves.includes(opt.curve) ? opt.curve : s.curves[0];
+      curve = s.curves.includes(opt.curve) ? opt.curve : (s.curves.includes('D') ? 'D' : s.curves[0]);
       mag = s.mag[curve] ? s.mag[curve][0] : 10;
     }
     const magTrip = mag * In;
@@ -644,6 +650,79 @@
     return { k: k, t: t, i2t: i2t, sMin: sMin, ok: S >= sMin - 1e-9 };
   }
 
+  /* Оценка тока КЗ по трансформатору и кабелю (без учёта сети выше и двигателей).
+     Zт = uk% · U² / Sн; Rт = Pк · U² / Sн²; Zкаб — по холодной жиле (20 °C).
+     Для 3 фаз Iкз = U / (√3·Z), для 1 фазы — U / Z (питание фаза–ноль). */
+  function shortCircuit(cfg, cable, motor) {
+    const U = +cfg.voltage || 380;
+    const phases = motor ? motor.phases : (+cfg.phases || 3);
+    const Uline = phases === 3 ? U : U * SQRT3;
+    const Sn = Math.max(1, +cfg.scTrafoKva || 1000);       // кВ·А
+    const uk = Math.max(0.5, +cfg.scUkPct || 6) / 100;
+    const Pk = Math.max(0, +cfg.scPkKw || 0);              // кВт
+    const Zt = uk * Uline * Uline / (Sn * 1000);
+    const Rt = Pk * Uline * Uline / (Sn * Sn * 1000);
+    const Xt = Math.sqrt(Math.max(Zt * Zt - Rt * Rt, 0));
+    let Rc = 0, Xc = 0;
+    if (cable && cable.section) {
+      const n = Math.max(1, cable.parallel || 1);
+      const mat = cable.material === 'al' ? 'al' : 'cu';
+      Rc = D.RHO[mat] * cable.length / (cable.section * n);
+      Xc = D.X_CABLE * cable.length / n;
+    }
+    const R = Rt + Rc, X = Xt + Xc;
+    const Z = Math.sqrt(R * R + X * X);
+    const IscA = phases === 3 ? U / (SQRT3 * Math.max(Z, 1e-6)) : U / Math.max(Z, 1e-6);
+    return {
+      U: U, Uline: Uline, Sn: Sn, ukPct: uk * 100, Pk: Pk,
+      Zt: Zt, Rt: Rt, Xt: Xt, Rc: Rc, Xc: Xc, R: R, X: X, Z: Z,
+      IscA: IscA, IscKa: IscA / 1000
+    };
+  }
+
+  function nominalMotorVoltage(motor, cfg) {
+    if (+cfg.motorNominalU > 0) return +cfg.motorNominalU;
+    if (motor.catalog && motor.catalog.un) {
+      const parts = String(motor.catalog.un).split('/').map(Number).filter(x => x > 0);
+      if (parts.length >= 2) return motor.phases === 1 ? parts[0] : (motor.conn === 'D' ? parts[0] : parts[1]);
+      if (parts.length === 1) return parts[0];
+    }
+    return motor.U;
+  }
+
+  /* Тепловой цикл при повторных пусках: нагрев за время пуска (по Iэкв) и
+     охлаждение в паузе; возвращает установившийся пик температуры и запас. */
+  function thermalCycle(motor, opts) {
+    opts = opts || {};
+    const starts = +opts.startsPerHour || 0;
+    if (!(starts > 0)) return null;
+    const interval = 3600 / starts;
+    const tStart = Math.max(0, +opts.tStart || 0);
+    const runTime = Math.min(tStart, interval);
+    const restTime = Math.max(0, interval - runTime);
+    const Ieq = +opts.Ieq > 0 ? +opts.Ieq : motor.i;
+    const tauHeat = Math.max(1, motor.tauMin) * 60;
+    const tauCool = Math.max(1, motor.coolTau) * 60;
+    const tAmb = motor.tempAmbient;
+    const tssRun = tAmb + motor.riseRated * Math.pow(Ieq / motor.i, 2);
+    const a = Math.exp(-runTime / tauHeat);
+    const b = Math.exp(-restTime / tauCool);
+    const T0 = (tAmb * (1 - b) + b * tssRun * (1 - a)) / Math.max(1e-9, 1 - a * b);
+    const Tpeak = tssRun + (T0 - tssRun) * a;
+    const Tmin = tAmb + (Tpeak - tAmb) * b;
+    let tLimit = Infinity;
+    if (T0 >= motor.tempLimit) tLimit = 0;
+    else if (tssRun > motor.tempLimit) {
+      const den = tssRun - T0;
+      if (den > 0) tLimit = -tauHeat * Math.log((tssRun - motor.tempLimit) / den);
+    }
+    return {
+      starts: starts, interval: interval, runTime: runTime, restTime: restTime,
+      tssRun: tssRun, T0: T0, Tpeak: Tpeak, Tmin: Tmin, tLimit: tLimit,
+      ok: Tpeak <= motor.tempLimit
+    };
+  }
+
   /* ---------- подбор двигателя ---------- */
   function selectMotor(reqP2, poles) {
     const list = D.MOTOR_DB.filter(function (m) { return !poles || m.poles === poles; });
@@ -702,24 +781,44 @@
     const motor = buildMotor(cfg);
     const Is = motor.i;
     const iStart = startingCurrent(motor, cfg);
-    const breaker0 = selectBreaker(Is, iStart, {
+    const breakerOpts = isc => ({
       startMethod: cfg.startMethod, curve: cfg.curve, type: cfg.breakerType, series: cfg.series,
       magSet: cfg.mccbMag, upstream: cfg.upstreamIn, phases: motor.phases,
       upstreamSeries: cfg.upstreamSeries, upstreamCurve: cfg.upstreamCurve,
       upstream2: cfg.upstream2In, upstream2Series: cfg.upstream2Series, upstream2Curve: cfg.upstream2Curve,
-      isc: cfg.isc
+      isc: isc
     });
+    const iscManual = +cfg.isc || 6;
+    const breaker0 = selectBreaker(Is, iStart, breakerOpts(iscManual));
     const Uline = motor.U;
     // Кабель выбирается и по рабочему току, и по номиналу аппарата защиты
     const cable = selectCable(Math.max(Is, breaker0.In), iStart, Object.assign({}, cfg.cable, { voltage: Uline, phases: motor.phases, Irun: Is, dropLimit: cfg.dropLimit, cosphi: motor.cos }));
+    const scCalc = cfg.scMode === 'calc' ? shortCircuit(cfg, cable, motor) : null;
+    const isc = scCalc ? scCalc.IscKa : iscManual;
+    const breaker = scCalc ? selectBreaker(Is, iStart, breakerOpts(isc)) : breaker0;
     const op = operatingPoint(motor, cfg.load, cable, Uline);
-    const breaker = breaker0;
     const contactor = selectContactor(motor.p2, Is);
     const relay = selectThermal(Is);
     const fuse = selectFuse(Is);
     const drop = voltageDrop(op.I, cable.length, cable.section, cable.material, op.cos, Uline, motor.phases, cable.insulation, cable.parallel);
     const dropStart = voltageDrop(iStart, cable.length, cable.section, cable.material, 0.30, Uline, motor.phases, cable.insulation, cable.parallel);
-    const sc = scCheck(cable.section, +cfg.isc || 6, cable.material, cable.insulation, breaker.In);
+    const sc = scCheck(cable.section, isc, cable.material, cable.insulation, breaker.In);
+    const nominalU = nominalMotorVoltage(motor, cfg);
+    const supplyDevPct = (motor.U - nominalU) / nominalU * 100;
+    const terminalDevPct = (op.U - nominalU) / nominalU * 100;
+    const unbalance = clamp(+cfg.voltageUnbalance || 0, 0, 20);
+    const tempRiseFactor = 1 + 2 * unbalance * unbalance / 100;
+    const derate = 1 / Math.sqrt(tempRiseFactor);
+    const tempUnbalance = motor.tempAmbient + (op.temp - motor.tempAmbient) * tempRiseFactor;
+    const voltage = {
+      nominalU: nominalU, supplyU: motor.U, terminalU: op.U,
+      supplyDevPct: supplyDevPct, terminalDevPct: terminalDevPct,
+      unbalance: unbalance, tempRiseFactor: tempRiseFactor, derate: derate,
+      tempUnbalance: tempUnbalance,
+      okSupply: Math.abs(supplyDevPct) <= 10,
+      okTerminal: Math.abs(terminalDevPct) <= 10,
+      okUnbalance: unbalance <= 2
+    };
     const checks = {
       cable: cable.allow >= Is,
       drop: drop.pct <= (+cfg.dropLimit || 5),
@@ -727,7 +826,7 @@
       breakerCurrent: breaker.In >= Is,
       breakerCable: breaker.In <= cable.allow + 1e-9,
       breakerMag: breaker.okMag,
-      breakerIcu: (+cfg.isc || 6) <= breaker.icu,
+      breakerIcu: isc <= breaker.icu,
       breakerSel: breaker.okSel,
       sc: sc.ok,
       contactor: contactor.i >= Is,
@@ -737,6 +836,7 @@
     return {
       motor: motor, iStart: iStart, cable: cable, op: op, breaker: breaker, contactor: contactor,
       relay: relay, fuse: fuse, drop: drop, dropStart: dropStart, sc: sc, checks: checks,
+      isc: isc, iscSource: scCalc ? 'calc' : 'manual', scCalc: scCalc, voltage: voltage,
       sweep: loadSweep(motor, cable, cfg.load, Uline)
     };
   }
@@ -756,6 +856,9 @@
     selectThermal: selectThermal,
     selectFuse: selectFuse,
     scCheck: scCheck,
+    shortCircuit: shortCircuit,
+    thermalCycle: thermalCycle,
+    nominalMotorVoltage: nominalMotorVoltage,
     selectMotor: selectMotor,
     loadSweep: loadSweep,
     buildReport: buildReport,

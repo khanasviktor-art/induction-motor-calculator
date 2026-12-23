@@ -17,47 +17,47 @@
    Асинхронный двигатель — интерфейс
    ============================================================ */
 :root {
-  --bg: #070a0f;
-  --bg-2: #0a0f17;
-  --panel: #11161f;
-  --panel-2: #0d131c;
-  --panel-a: rgba(17, 23, 33, 0.96);
-  --panel-b: rgba(12, 17, 25, 0.96);
-  --input-bg: #0a0f16;
-  --table-head: #0e151f;
-  --line: #1c2635;
-  --line-soft: #161f2c;
-  --text: #dbe4f0;
-  --text-soft: #b3c0d2;
-  --muted: #7e8da2;
-  --muted-2: #5d6b7e;
-  --mint: #46e0a5;
-  --mint-dim: rgba(var(--accent-rgb), 0.12);
-  --blue: #5aa9ff;
-  --amber: #ffb454;
-  --pink: #ff6b8b;
-  --violet: #b98bff;
-  --accent-rgb: 70, 224, 165;
-  --blue-rgb: 90, 169, 255;
+  --bg: #05080d;
+  --bg-2: #080d15;
+  --panel: #0f141d;
+  --panel-2: #0b1018;
+  --panel-a: rgba(15, 20, 29, 0.97);
+  --panel-b: rgba(11, 16, 24, 0.97);
+  --input-bg: #080d14;
+  --table-head: #0c121b;
+  --line: #2b3a4f;
+  --line-soft: #1f2b3b;
+  --text: #eef4fc;
+  --text-soft: #c7d3e3;
+  --muted: #9aabc0;
+  --muted-2: #7b8da4;
+  --mint: #5cf0b8;
+  --mint-dim: rgba(var(--accent-rgb), 0.14);
+  --blue: #6fb8ff;
+  --amber: #ffc06a;
+  --pink: #ff7f9c;
+  --violet: #c6a0ff;
+  --accent-rgb: 92, 240, 184;
+  --blue-rgb: 111, 184, 255;
   --ink-rgb: 255, 255, 255;
-  --btn-a: #16202d;
-  --btn-b: #111925;
-  --btn-a-h: #1a2635;
-  --btn-b-h: #131c29;
-  --primary-a: #173e34;
-  --primary-b: #102b25;
-  --primary-a-h: #1b4c3e;
-  --primary-b-h: #123329;
-  --seg-a: #1d3a33;
-  --seg-b: #152a26;
-  --topbar-bg: rgba(8, 12, 18, 0.72);
-  --sidebar-a: rgba(13, 19, 28, 0.9);
-  --sidebar-b: rgba(8, 12, 18, 0.9);
-  --loadbar-a: rgba(20, 29, 41, 0.9);
-  --loadbar-b: rgba(13, 19, 28, 0.92);
-  --footer-bg: rgba(8, 12, 18, 0.7);
-  --inset-bg: rgba(0, 0, 0, 0.15);
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  --btn-a: #18222f;
+  --btn-b: #121a25;
+  --btn-a-h: #1e2b3b;
+  --btn-b-h: #16202d;
+  --primary-a: #1a4a3d;
+  --primary-b: #12342b;
+  --primary-a-h: #205a4a;
+  --primary-b-h: #164035;
+  --seg-a: #22463d;
+  --seg-b: #18352e;
+  --topbar-bg: rgba(5, 8, 13, 0.82);
+  --sidebar-a: rgba(10, 15, 23, 0.94);
+  --sidebar-b: rgba(5, 8, 13, 0.94);
+  --loadbar-a: rgba(18, 26, 38, 0.92);
+  --loadbar-b: rgba(11, 17, 26, 0.94);
+  --footer-bg: rgba(5, 8, 13, 0.8);
+  --inset-bg: rgba(0, 0, 0, 0.22);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   --thumb: #eafff7;
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "Helvetica Neue", Arial, sans-serif;
@@ -82,6 +82,37 @@ body {
 }
 
 ::selection { background: rgba(var(--accent-rgb), 0.28); }
+
+/* ---------- доступность ---------- */
+.skip-link {
+  position: fixed; left: 12px; top: -60px; z-index: 1000;
+  padding: 9px 14px; border-radius: 8px;
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--mint); box-shadow: var(--shadow);
+  font-size: 12px; text-decoration: none;
+  transition: top .15s;
+}
+.skip-link:focus { top: 10px; }
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.input-wrap input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: none;
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.24);
+}
+.btn:focus-visible, .chip:focus-visible, .tab-btn:focus-visible, .mini:focus-visible,
+.icon-btn:focus-visible, .seg button:focus-visible, .palette-item:focus-visible,
+.tip-btn:focus-visible, .tour-x:focus-visible, .drawer-close:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 /* ---------- скроллбары ---------- */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
@@ -267,7 +298,8 @@ html[data-tone="light"] .tip-pop { box-shadow: 0 14px 36px rgba(15, 25, 40, .18)
 #chainTable th.num, #chainTable td.num { text-align: right; white-space: nowrap; }
 #chainTable tr:last-child td { border-bottom: 0; }
 #chainTable td.ok { color: var(--mint); }
-#chainTable td.bad { color: var(--red); }
+#chainTable td.warn { color: var(--amber); }
+#chainTable td.bad { color: var(--pink); }
 #chainTable tr.selected td:first-child { color: var(--mint); }
 #chainTable .badge { margin-right: 5px; }
 
@@ -1232,136 +1264,136 @@ html[data-tone="light"] ::selection { background: rgba(7,115,82,.24); }
 
 /* ---------- графит: нейтральная тёмная, мягкий зелёный акцент ---------- */
 html[data-theme="graphite"] {
-  --bg: #101214;
-  --bg-2: #15181b;
+  --bg: #0c0e10;
+  --bg-2: #121518;
   --panel: #1a1e22;
   --panel-2: #15181c;
-  --panel-a: rgba(26, 30, 34, 0.96);
-  --panel-b: rgba(21, 24, 28, 0.96);
-  --input-bg: #14171a;
+  --panel-a: rgba(26, 30, 34, 0.97);
+  --panel-b: rgba(21, 24, 28, 0.97);
+  --input-bg: #121518;
   --table-head: #171b1f;
-  --line: #2b3137;
-  --line-soft: #23282d;
-  --text: #e7eaee;
-  --text-soft: #bcc3cb;
-  --muted: #8d969f;
-  --muted-2: #6a737c;
-  --mint: #8fd6b4;
-  --blue: #7fb2ff;
-  --amber: #f0b25a;
-  --pink: #ff8a9b;
-  --violet: #b9a0ff;
-  --accent-rgb: 143, 214, 180;
-  --blue-rgb: 127, 178, 255;
+  --line: #3a424b;
+  --line-soft: #2b3239;
+  --text: #f2f4f7;
+  --text-soft: #cdd4dc;
+  --muted: #a3adb7;
+  --muted-2: #8a949e;
+  --mint: #9ee0c0;
+  --blue: #8fc0ff;
+  --amber: #f5bd6a;
+  --pink: #ff9aa9;
+  --violet: #c6b0ff;
+  --accent-rgb: 158, 224, 192;
+  --blue-rgb: 143, 192, 255;
   --ink-rgb: 255, 255, 255;
-  --btn-a: #21262b;
-  --btn-b: #1a1e22;
-  --btn-a-h: #282e34;
-  --btn-b-h: #1e2227;
-  --primary-a: #24382f;
-  --primary-b: #1a2a23;
-  --primary-a-h: #2c4438;
-  --primary-b-h: #203229;
-  --seg-a: #2b3a33;
-  --seg-b: #202c26;
-  --topbar-bg: rgba(16, 18, 20, 0.72);
-  --sidebar-a: rgba(23, 26, 30, 0.9);
-  --sidebar-b: rgba(16, 18, 20, 0.9);
-  --loadbar-a: rgba(28, 32, 37, 0.9);
-  --loadbar-b: rgba(22, 25, 29, 0.92);
-  --footer-bg: rgba(16, 18, 20, 0.7);
-  --inset-bg: rgba(0, 0, 0, 0.2);
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  --btn-a: #242a30;
+  --btn-b: #1c2126;
+  --btn-a-h: #2c343b;
+  --btn-b-h: #22282e;
+  --primary-a: #2a4237;
+  --primary-b: #1e3028;
+  --primary-a-h: #335043;
+  --primary-b-h: #253a30;
+  --seg-a: #30423a;
+  --seg-b: #24322c;
+  --topbar-bg: rgba(12, 14, 16, 0.82);
+  --sidebar-a: rgba(22, 25, 29, 0.94);
+  --sidebar-b: rgba(12, 14, 16, 0.94);
+  --loadbar-a: rgba(30, 35, 40, 0.92);
+  --loadbar-b: rgba(23, 27, 31, 0.94);
+  --footer-bg: rgba(12, 14, 16, 0.8);
+  --inset-bg: rgba(0, 0, 0, 0.24);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
   --thumb: #e8fff5;
 }
 
 /* ---------- океан: тёмная синяя, бирюзовый акцент ---------- */
 html[data-theme="ocean"] {
-  --bg: #071726;
-  --bg-2: #0a1e30;
+  --bg: #051320;
+  --bg-2: #081a2a;
   --panel: #0f2438;
   --panel-2: #0b1d2d;
-  --panel-a: rgba(15, 36, 56, 0.96);
-  --panel-b: rgba(11, 29, 45, 0.96);
-  --input-bg: #0a1c2b;
+  --panel-a: rgba(15, 36, 56, 0.97);
+  --panel-b: rgba(11, 29, 45, 0.97);
+  --input-bg: #081a29;
   --table-head: #0d2437;
-  --line: #1b3a54;
-  --line-soft: #142c40;
-  --text: #dcecfa;
-  --text-soft: #b2cbe0;
-  --muted: #7f9cb5;
-  --muted-2: #5f7c94;
-  --mint: #4be0d0;
-  --blue: #6fb3ff;
-  --amber: #ffc46b;
-  --pink: #ff7f9e;
-  --violet: #a99bff;
-  --accent-rgb: 75, 224, 208;
-  --blue-rgb: 111, 179, 255;
+  --line: #2b5375;
+  --line-soft: #1d3f5a;
+  --text: #eaf5ff;
+  --text-soft: #c5dcf0;
+  --muted: #9bb7cf;
+  --muted-2: #86a3bc;
+  --mint: #5ff0e0;
+  --blue: #82c0ff;
+  --amber: #ffd07f;
+  --pink: #ff93ad;
+  --violet: #b8abff;
+  --accent-rgb: 95, 240, 224;
+  --blue-rgb: 130, 192, 255;
   --ink-rgb: 255, 255, 255;
-  --btn-a: #143049;
-  --btn-b: #0f2539;
-  --btn-a-h: #193b58;
-  --btn-b-h: #122c43;
-  --primary-a: #0f3f45;
-  --primary-b: #0a2c31;
-  --primary-a-h: #125057;
-  --primary-b-h: #0d353b;
-  --seg-a: #124049;
-  --seg-b: #0c2f36;
-  --topbar-bg: rgba(7, 23, 38, 0.72);
-  --sidebar-a: rgba(11, 30, 47, 0.9);
-  --sidebar-b: rgba(7, 23, 38, 0.9);
-  --loadbar-a: rgba(16, 42, 64, 0.9);
-  --loadbar-b: rgba(11, 32, 49, 0.92);
-  --footer-bg: rgba(7, 23, 38, 0.7);
-  --inset-bg: rgba(0, 0, 0, 0.18);
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  --btn-a: #16344e;
+  --btn-b: #10283d;
+  --btn-a-h: #1c4160;
+  --btn-b-h: #143149;
+  --primary-a: #124a52;
+  --primary-b: #0c343b;
+  --primary-a-h: #17606a;
+  --primary-b-h: #104249;
+  --seg-a: #164b55;
+  --seg-b: #0f3840;
+  --topbar-bg: rgba(5, 19, 32, 0.82);
+  --sidebar-a: rgba(11, 30, 47, 0.94);
+  --sidebar-b: rgba(5, 19, 32, 0.94);
+  --loadbar-a: rgba(18, 45, 68, 0.92);
+  --loadbar-b: rgba(12, 34, 52, 0.94);
+  --footer-bg: rgba(5, 19, 32, 0.8);
+  --inset-bg: rgba(0, 0, 0, 0.22);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
   --thumb: #dcfff9;
 }
 
 /* ---------- тёплая бумага: светлая, терракотовый акцент ---------- */
 html[data-theme="warm"] {
-  --bg: #f3ede2;
-  --bg-2: #faf5ec;
+  --bg: #e9dfcf;
+  --bg-2: #f5eee2;
   --panel: #fffdf8;
-  --panel-2: #f8f2e7;
-  --panel-a: rgba(255, 253, 248, 0.98);
-  --panel-b: rgba(250, 245, 236, 0.98);
-  --input-bg: #f6f0e5;
-  --table-head: #f2ebdf;
-  --line: #ddd2c0;
-  --line-soft: #e9e0d2;
-  --text: #2a2620;
-  --text-soft: #4a4238;
-  --muted: #6b6154;
-  --muted-2: #948879;
-  --mint: #b1682f;
-  --blue: #3a6ea5;
-  --amber: #a86a12;
-  --pink: #c94a5f;
-  --violet: #7c5aa8;
-  --accent-rgb: 177, 104, 47;
-  --blue-rgb: 58, 110, 165;
+  --panel-2: #f6efe3;
+  --panel-a: rgba(255, 253, 248, 0.99);
+  --panel-b: rgba(248, 242, 232, 0.99);
+  --input-bg: #fffdf8;
+  --table-head: #efe6d7;
+  --line: #b9a98f;
+  --line-soft: #d8cbb8;
+  --text: #1f1a14;
+  --text-soft: #3a3228;
+  --muted: #55493c;
+  --muted-2: #6f6252;
+  --mint: #9a4f1c;
+  --blue: #2f5f96;
+  --amber: #8a5508;
+  --pink: #b02e47;
+  --violet: #654596;
+  --accent-rgb: 154, 79, 28;
+  --blue-rgb: 47, 95, 150;
   --ink-rgb: 40, 30, 20;
   --btn-a: #fffdf8;
-  --btn-b: #f4ecdf;
+  --btn-b: #f2e9db;
   --btn-a-h: #fdf8ef;
-  --btn-b-h: #efe5d5;
-  --primary-a: #f6e6d5;
-  --primary-b: #efd9c2;
-  --primary-a-h: #f2ddc8;
-  --primary-b-h: #e8cdb1;
-  --seg-a: #f0ddc9;
-  --seg-b: #e7cfb6;
-  --topbar-bg: rgba(255, 253, 248, 0.82);
-  --sidebar-a: rgba(252, 247, 239, 0.96);
-  --sidebar-b: rgba(246, 240, 230, 0.96);
-  --loadbar-a: rgba(255, 253, 248, 0.95);
-  --loadbar-b: rgba(250, 245, 236, 0.95);
-  --footer-bg: rgba(255, 253, 248, 0.7);
-  --inset-bg: rgba(40, 30, 20, 0.04);
-  --shadow: 0 10px 30px rgba(60, 45, 25, 0.12);
+  --btn-b-h: #ece1d0;
+  --primary-a: #f2dfca;
+  --primary-b: #e8cfb2;
+  --primary-a-h: #edd5bc;
+  --primary-b-h: #dfc2a1;
+  --seg-a: #efdcc6;
+  --seg-b: #e5cdb2;
+  --topbar-bg: rgba(255, 253, 248, 0.92);
+  --sidebar-a: #fbf6ed;
+  --sidebar-b: #f2e9db;
+  --loadbar-a: rgba(255, 253, 248, 0.98);
+  --loadbar-b: rgba(246, 239, 229, 0.98);
+  --footer-bg: #f7f1e6;
+  --inset-bg: rgba(40, 30, 20, 0.06);
+  --shadow: 0 10px 30px rgba(60, 45, 25, 0.16);
   --thumb: #ffffff;
 }
 
@@ -1397,6 +1429,8 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
 </head>
 <body>
 
+<a class="skip-link" href="#mainContent">Перейти к расчёту</a>
+
 <header class="topbar">
   <div class="brand">
     <div class="brand-mark">
@@ -1412,7 +1446,7 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
     </div>
   </div>
   <div class="topbar-actions">
-    <button class="btn icon mobile-only" id="btnMenu" aria-label="Открыть параметры">
+    <button class="btn icon mobile-only" id="btnMenu" aria-label="Открыть параметры" aria-expanded="false" aria-controls="sidebar">
       <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       Параметры
     </button>
@@ -1437,11 +1471,11 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
         <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="3" y="4" width="14" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 17h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       </button>
     </div>
-    <button class="btn icon" id="btnPalette" title="Цветовая схема" aria-label="Цветовая схема">
+    <button class="btn icon" id="btnPalette" title="Цветовая схема" aria-label="Цветовая схема" aria-haspopup="dialog" aria-expanded="false">
       <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 3.2a6.8 6.8 0 0 0 0 13.6c.9 0 1.5-.6 1.5-1.4 0-.4-.2-.8-.4-1-.2-.3-.4-.6-.4-.9 0-.7.6-1.3 1.4-1.3h1.2c1.8 0 3.2-1.5 3.2-3.3 0-3.1-2.9-5.7-6.5-5.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="7.4" cy="8.2" r="1.05" fill="currentColor"/><circle cx="10.1" cy="6.6" r="1.05" fill="currentColor"/><circle cx="12.8" cy="8.2" r="1.05" fill="currentColor"/></svg>
     </button>
-    <div class="palette-pop" id="palettePop" role="dialog" aria-label="Цветовая схема"></div>
-    <div class="status" id="status"><span class="pulse"></span><span id="statusText">готов</span></div>
+    <div class="palette-pop" id="palettePop" role="dialog" aria-label="Цветовая схема" aria-hidden="true"></div>
+    <div class="status" id="status" role="status" aria-live="polite"><span class="pulse"></span><span id="statusText">готов</span></div>
     <button class="btn ghost" id="btnPrint" title="Печать или сохранение в PDF">
       <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M5 7V3h10v4M5 14H3V9h14v5h-2M5 12h10v5H5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
       Печать / PDF
@@ -1455,8 +1489,8 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
 
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
 
-<main class="layout">
-  <aside class="sidebar" id="sidebar">
+<main class="layout" id="mainContent" tabindex="-1">
+  <aside class="sidebar" id="sidebar" aria-label="Параметры расчёта">
     <div class="drawer-head mobile-only">
       <span>Параметры расчёта</span>
       <button class="drawer-close" id="drawerClose" aria-label="Закрыть">×</button>
@@ -1491,6 +1525,17 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
           <div class="seg small" id="segFreq">
             <button data-val="50" class="active">50 Гц</button>
             <button data-val="60">60 Гц</button>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="field">
+            <label for="voltageUnbalance">Несимметрия фаз</label>
+            <div class="input-wrap"><input id="voltageUnbalance" type="number" min="0" max="20" step="0.5" value="0"><span class="unit">%</span></div>
+          </div>
+          <div class="field">
+            <label for="motorNominalU">Ном. U двигателя</label>
+            <div class="input-wrap"><input id="motorNominalU" type="number" min="0" max="1000" step="5" value="0"><span class="unit">В</span></div>
+            <div class="hint">0 — авто</div>
           </div>
         </div>
         <div class="field" id="fieldConn">
@@ -1769,6 +1814,10 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
           </div>
           <div class="hint">Свыше 125 А автоматически применяется MCCB</div>
         </div>
+        <div class="field">
+          <label for="brkBrand">Бренд автомата</label>
+          <select id="brkBrand"></select>
+        </div>
         <div class="field" id="fieldCurve">
           <label>Кривая автомата</label>
           <div class="seg small" id="segCurve">
@@ -1788,8 +1837,32 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
           </select>
         </div>
         <div class="field">
+          <label for="scMode">Ток КЗ</label>
+          <select id="scMode">
+            <option value="manual" selected>Вручную</option>
+            <option value="calc">По трансформатору и кабелю</option>
+          </select>
+        </div>
+        <div class="field" id="fieldIsc">
           <label for="isc">Ток КЗ в точке подключения</label>
           <div class="input-wrap"><input id="isc" type="number" min="0.5" max="100" step="0.5" value="6"><span class="unit">кА</span></div>
+        </div>
+        <div id="fieldScCalc" class="hidden">
+          <div class="two-col">
+            <div class="field">
+              <label for="scTrafoKva">Трансформатор</label>
+              <div class="input-wrap"><input id="scTrafoKva" type="number" min="10" max="100000" step="10" value="1000"><span class="unit">кВ·А</span></div>
+            </div>
+            <div class="field">
+              <label for="scUkPct">uк</label>
+              <div class="input-wrap"><input id="scUkPct" type="number" min="0.5" max="20" step="0.1" value="6"><span class="unit">%</span></div>
+            </div>
+            <div class="field">
+              <label for="scPkKw">Pк</label>
+              <div class="input-wrap"><input id="scPkKw" type="number" min="0" max="500" step="0.5" value="10"><span class="unit">кВт</span></div>
+            </div>
+          </div>
+          <div class="hint" id="scCalcHint">—</div>
         </div>
         <button class="btn wide" id="btnToStart">
           <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M6 4l9 6-9 6z" fill="currentColor"/></svg>
@@ -1843,19 +1916,19 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       </div>
     </div>
 
-    <nav class="tabs" id="tabs">
-      <button class="tab-btn active" data-tab="calc">Расчёт</button>
-      <button class="tab-btn" data-tab="charts">Графики</button>
-      <button class="tab-btn" data-tab="start">Пуск</button>
-      <button class="tab-btn" data-tab="cable">Кабель и защита</button>
-      <button class="tab-btn" data-tab="ref">Справочник</button>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Разделы">
+      <button class="tab-btn active" id="tabCalc" role="tab" aria-selected="true" aria-controls="panelCalc" data-tab="calc">Расчёт</button>
+      <button class="tab-btn" id="tabCharts" role="tab" aria-selected="false" aria-controls="panelCharts" tabindex="-1" data-tab="charts">Графики</button>
+      <button class="tab-btn" id="tabStart" role="tab" aria-selected="false" aria-controls="panelStart" tabindex="-1" data-tab="start">Пуск</button>
+      <button class="tab-btn" id="tabCable" role="tab" aria-selected="false" aria-controls="panelCable" tabindex="-1" data-tab="cable">Кабель и защита</button>
+      <button class="tab-btn" id="tabRef" role="tab" aria-selected="false" aria-controls="panelRef" tabindex="-1" data-tab="ref">Справочник</button>
       <div class="tab-underline" id="tabUnderline"></div>
     </nav>
 
     <div class="tab-panels">
 
       <!-- РАСЧЁТ -->
-      <div class="tab-panel active" data-panel="calc">
+      <div class="tab-panel active" id="panelCalc" role="tabpanel" aria-labelledby="tabCalc" data-panel="calc">
         <div class="kpis" id="kpis"></div>
         <div class="verdict" id="verdict"></div>
 
@@ -1899,7 +1972,7 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       </div>
 
       <!-- ГРАФИКИ -->
-      <div class="tab-panel" data-panel="charts">
+      <div class="tab-panel" id="panelCharts" role="tabpanel" aria-labelledby="tabCharts" data-panel="charts">
         <div class="chart-toolbar">
           <span class="toolbar-label">Показать графики</span>
           <div class="chart-chips" id="chartChips">
@@ -1964,7 +2037,7 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       </div>
 
       <!-- ПУСК -->
-      <div class="tab-panel" data-panel="start">
+      <div class="tab-panel" id="panelStart" role="tabpanel" aria-labelledby="tabStart" data-panel="start">
         <section class="panel sim-control">
           <div class="sim-head">
             <div>
@@ -2079,7 +2152,7 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       </div>
 
       <!-- КАБЕЛЬ -->
-      <div class="tab-panel" data-panel="cable">
+      <div class="tab-panel" id="panelCable" role="tabpanel" aria-labelledby="tabCable" data-panel="cable">
         <div class="grid-2 wide-left">
           <section class="panel">
             <div class="panel-head"><h3>Выбор сечения</h3><span class="panel-tag" id="cableTag2">—</span></div>
@@ -2120,7 +2193,7 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       </div>
 
       <!-- СПРАВОЧНИК -->
-      <div class="tab-panel" data-panel="ref">
+      <div class="tab-panel" id="panelRef" role="tabpanel" aria-labelledby="tabRef" data-panel="ref">
         <div class="grid-2">
           <section class="panel">
             <div class="panel-head"><h3>Основные формулы</h3></div>
@@ -2309,7 +2382,7 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
   const X_CABLE = 0.00008;              // Ом/м (≈0.08 Ом/км)
 
   /* ---------- Аппараты ---------- */
-  const BREAKERS = [1, 2, 3, 4, 6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 320, 400, 500, 630];
+  const BREAKERS = [1, 2, 3, 4, 6, 10, 13, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 320, 400, 500, 630, 700, 800];
 
   /* Контакторы AC-3, 400 В */
   const CONTACTORS = [
@@ -2410,6 +2483,24 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       source: 'https://chintglobal.mx/catalogos/NM1.pdf'
     },
     {
+      id: 'chint-nm1-400', brand: 'CHINT', series: 'NM1-400', type: 'mccb',
+      standard: 'IEC 60947-2', ratings: [225, 250, 315, 350, 400], icu: 65,
+      curves: ['TMD'], mag: { TMD: [10, 10] },
+      source: 'https://chintglobal.mx/catalogos/NM1.pdf'
+    },
+    {
+      id: 'chint-nm1-630', brand: 'CHINT', series: 'NM1-630', type: 'mccb',
+      standard: 'IEC 60947-2', ratings: [400, 500, 630], icu: 75,
+      curves: ['TMD'], mag: { TMD: [10, 10] },
+      source: 'https://chintglobal.mx/catalogos/NM1.pdf'
+    },
+    {
+      id: 'chint-nm1-800', brand: 'CHINT', series: 'NM1-800', type: 'mccb',
+      standard: 'IEC 60947-2', ratings: [630, 700, 800], icu: 85,
+      curves: ['TMD'], mag: { TMD: [10, 10] },
+      source: 'https://chintglobal.mx/catalogos/NM1.pdf'
+    },
+    {
       id: 'abb-s200', brand: 'ABB', series: 'S200', type: 'mcb',
       standard: 'IEC 60898-1', ratings: [6, 10, 16, 20, 25, 32, 40, 50, 63], icu: 6,
       curves: ['B', 'C', 'D', 'K', 'Z'], mag: { B: [3, 5], C: [5, 10], D: [10, 20], K: [10, 14], Z: [2, 3] },
@@ -2491,37 +2582,60 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
   }
 
   /* Тепловая селективность: на токах от порога тепловой защиты нижестоящего
-     аппарата до его нижней границы отсечки кривая вышестоящего должна лежать
-     выше (время срабатывания больше) с запасом 1,25. Если вышестоящий при
-     таком токе по теплу не отключается вовсе — это запас, а не проблема. */
+     аппарата до нижней границы отсечки вышестоящего кривая вышестоящего должна
+     лежать выше (время срабатывания больше) с запасом 1,25. Сэмплируем опорные
+     точки обеих кривых и середины между ними, чтобы не пропустить пересечение.
+     Возвращает также предельный ток тепловой селективности. */
   function thermalSelectivity(down, up) {
-    if (!down.series || !up.series) return { ok: true, ratio: null };
+    const uMag = up.mag && up.mag.length ? up.mag : [10, 10];
+    const ImUmin = uMag[0] * up.In;
+    if (!down.series || !up.series) return { ok: true, ratio: null, limit: ImUmin };
     const d = curveOf(down), u = curveOf(up);
     const dPts = thermalPoints(d.s, d.curve, down.In);
-    const dm = down.mag && down.mag.length ? down.mag : (d.s.mag[d.curve] || [10, 10]);
+    const uPts = thermalPoints(u.s, u.curve, up.In);
     const i0 = dPts[0][0];
-    const i1 = Math.max(i0 * 1.001, Math.min(dm[0] * down.In, dPts[dPts.length - 1][0]));
-    let worst = Infinity;
-    const N = 12;
-    for (let k = 0; k <= N; k++) {
-      const I = i0 * Math.pow(i1 / i0, k / N);
+    const iEnd = Math.max(i0 * 1.001, ImUmin);
+    const samples = [];
+    const N = 24;
+    for (let k = 0; k <= N; k++) samples.push(i0 * Math.pow(iEnd / i0, k / N));
+    dPts.forEach(p => { if (p[0] >= i0 && p[0] <= iEnd) samples.push(p[0]); });
+    uPts.forEach(p => { if (p[0] >= i0 && p[0] <= iEnd) samples.push(p[0]); });
+    samples.sort((a, b) => a - b);
+    const uniq = [];
+    samples.forEach(v => { if (!uniq.length || v > uniq[uniq.length - 1] * 1.0001) uniq.push(v); });
+    const mids = [];
+    for (let i = 0; i < uniq.length - 1; i++) mids.push(Math.sqrt(uniq[i] * uniq[i + 1]));
+    const all = uniq.concat(mids).sort((a, b) => a - b);
+    let worst = Infinity, crossing = null;
+    for (const I of all) {
       const td = thermalTripTime(d.s, d.curve, down.In, I);
       if (td == null || !(td > 0)) continue;
       const tu = thermalTripTime(u.s, u.curve, up.In, I);
       if (tu == null) continue;
-      if (!(tu > 0)) { worst = 0; break; }
-      if (tu / td < worst) worst = tu / td;
+      if (!(tu > 0)) { worst = 0; crossing = I; break; }
+      const r = tu / td;
+      if (r < worst) worst = r;
+      if (r < 1.25 && crossing == null) crossing = I;
     }
-    return { ok: worst === Infinity || worst >= 1.25, ratio: isFinite(worst) ? worst : null };
+    return {
+      ok: worst === Infinity || worst >= 1.25,
+      ratio: isFinite(worst) ? worst : null,
+      limit: crossing != null ? crossing : ImUmin
+    };
   }
 
   /* Селективность пары «нижестоящий → вышестоящий»:
      - отсечка: нижняя граница отсечки вышестоящего ≥ 1,25 × верхней границы
        отсечки нижестоящего (иначе зоны перекрываются и возможен ложный расход);
-     - тепловая зона: сравнение кривых на всём диапазоне токов до отсечки. */
+     - тепловая зона: сравнение кривых на диапазоне до отсечки вышестоящего;
+     - limit — предельный ток полной селективности (А), limitOk — не превышает ли
+       его расчётный ток КЗ Isc (кА). */
   function selectivity(down, up, Isc) {
     if (!down || !up || !(up.In > 0)) {
-      return { ok: true, magOk: true, thermalOk: true, ratio: 0, ratingRatio: 0, thermalRatio: null };
+      return {
+        ok: true, magOk: true, thermalOk: true, ratio: 0, ratingRatio: 0, thermalRatio: null,
+        limit: 0, limitOk: true, iscA: 0, thermalLimit: null
+      };
     }
     const dMag = down.mag && down.mag.length ? down.mag : [10, 10];
     const uMag = up.mag && up.mag.length ? up.mag : [10, 10];
@@ -2531,6 +2645,8 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
     const ratingRatio = up.In / Math.max(down.In, 1e-9);
     const magOk = ratio >= 1.25;
     const thermal = thermalSelectivity(down, up);
+    const limit = Math.min(ImUmin, thermal.limit != null ? thermal.limit : ImUmin);
+    const iscA = +Isc > 0 ? +Isc * 1000 : 0;
     return {
       ok: magOk && thermal.ok,
       magOk: magOk,
@@ -2538,6 +2654,10 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       ratio: ratio,
       ratingRatio: ratingRatio,
       thermalRatio: thermal.ratio,
+      limit: limit,
+      limitOk: !iscA || iscA <= limit * 1.0001,
+      iscA: iscA,
+      thermalLimit: thermal.limit,
       ImDownMin: ImDmin, ImDownMax: ImDmax,
       ImUpMin: ImUmin, ImUpMax: ImUmax
     };
@@ -2545,7 +2665,8 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
 
   /* Цепочка аппаратов: [нижестоящий, вышестоящий 1, вышестоящий 2].
      Аппараты без номинала (In = 0) игнорируются; вышестоящий 2 учитывается,
-     только если задан вышестоящий 1. ok — селективна каждая пара подряд. */
+     только если задан вышестоящий 1. ok — селективна каждая пара подряд;
+     limit — предельный ток полной селективности всей цепочки. */
   function chain(down, ups, Isc) {
     const list = [down];
     const arr = (ups || []).filter(u => u && u.In > 0);
@@ -2556,7 +2677,15 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       const r = selectivity(list[i], list[i + 1], Isc);
       pairs.push(Object.assign({ from: i, to: i + 1 }, r));
     }
-    return { devices: list, pairs: pairs, ok: pairs.every(p => p.ok) };
+    const limit = pairs.length ? Math.min.apply(null, pairs.map(p => p.limit)) : 0;
+    const iscA = +Isc > 0 ? +Isc * 1000 : 0;
+    return {
+      devices: list, pairs: pairs,
+      ok: pairs.every(p => p.ok),
+      limit: limit,
+      limitOk: pairs.every(p => p.limitOk),
+      iscA: iscA
+    };
   }
 
   MC.vtc = { SERIES, get, list, thermalPoints, thermalTripTime, pickIn, selectivity, device, chain };
@@ -3165,11 +3294,17 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
     const sm = opt.startMethod;
     const rise = sm === 'vfd' ? 1.10 : (sm === 'yd' || sm === 'soft' || sm === 'autotr') ? 1.15 : 1.25;
     let needed = Iwork * (s.type === 'mcb' ? rise : 1.2);
-    if (s.type === 'mcb' && needed > Math.max.apply(null, s.ratings)) {
-      const alt = V.list().find(x => x.type === 'mccb' && x.brand === s.brand && Math.max.apply(null, x.ratings) >= needed)
-        || V.list().find(x => x.type === 'mccb' && Math.max.apply(null, x.ratings) >= needed)
-        || V.list().find(x => x.type === 'mccb');
-      if (alt) { s = V.get(alt.id); needed = Iwork * 1.2; }
+    const maxOf = x => Math.max.apply(null, x.ratings);
+    if (needed > maxOf(s)) {
+      const all = V.list();
+      const mccbs = all.filter(x => x.type === 'mccb');
+      const alt = mccbs.find(x => x.brand === s.brand && maxOf(x) >= needed)
+        || mccbs.find(x => maxOf(x) >= needed)
+        || mccbs.slice().sort((a, b) => maxOf(b) - maxOf(a))[0];
+      if (alt) {
+        s = V.get(alt.id);
+        if (s.type === 'mccb') needed = Iwork * 1.2;
+      }
     }
     const type = s.type;
     const In = V.pickIn(s, needed);
@@ -3177,7 +3312,7 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
     if (type === 'mccb') {
       mag = +opt.magSet || 10;
     } else {
-      curve = s.curves.includes(opt.curve) ? opt.curve : s.curves[0];
+      curve = s.curves.includes(opt.curve) ? opt.curve : (s.curves.includes('D') ? 'D' : s.curves[0]);
       mag = s.mag[curve] ? s.mag[curve][0] : 10;
     }
     const magTrip = mag * In;
@@ -3256,6 +3391,79 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
     return { k: k, t: t, i2t: i2t, sMin: sMin, ok: S >= sMin - 1e-9 };
   }
 
+  /* Оценка тока КЗ по трансформатору и кабелю (без учёта сети выше и двигателей).
+     Zт = uk% · U² / Sн; Rт = Pк · U² / Sн²; Zкаб — по холодной жиле (20 °C).
+     Для 3 фаз Iкз = U / (√3·Z), для 1 фазы — U / Z (питание фаза–ноль). */
+  function shortCircuit(cfg, cable, motor) {
+    const U = +cfg.voltage || 380;
+    const phases = motor ? motor.phases : (+cfg.phases || 3);
+    const Uline = phases === 3 ? U : U * SQRT3;
+    const Sn = Math.max(1, +cfg.scTrafoKva || 1000);       // кВ·А
+    const uk = Math.max(0.5, +cfg.scUkPct || 6) / 100;
+    const Pk = Math.max(0, +cfg.scPkKw || 0);              // кВт
+    const Zt = uk * Uline * Uline / (Sn * 1000);
+    const Rt = Pk * Uline * Uline / (Sn * Sn * 1000);
+    const Xt = Math.sqrt(Math.max(Zt * Zt - Rt * Rt, 0));
+    let Rc = 0, Xc = 0;
+    if (cable && cable.section) {
+      const n = Math.max(1, cable.parallel || 1);
+      const mat = cable.material === 'al' ? 'al' : 'cu';
+      Rc = D.RHO[mat] * cable.length / (cable.section * n);
+      Xc = D.X_CABLE * cable.length / n;
+    }
+    const R = Rt + Rc, X = Xt + Xc;
+    const Z = Math.sqrt(R * R + X * X);
+    const IscA = phases === 3 ? U / (SQRT3 * Math.max(Z, 1e-6)) : U / Math.max(Z, 1e-6);
+    return {
+      U: U, Uline: Uline, Sn: Sn, ukPct: uk * 100, Pk: Pk,
+      Zt: Zt, Rt: Rt, Xt: Xt, Rc: Rc, Xc: Xc, R: R, X: X, Z: Z,
+      IscA: IscA, IscKa: IscA / 1000
+    };
+  }
+
+  function nominalMotorVoltage(motor, cfg) {
+    if (+cfg.motorNominalU > 0) return +cfg.motorNominalU;
+    if (motor.catalog && motor.catalog.un) {
+      const parts = String(motor.catalog.un).split('/').map(Number).filter(x => x > 0);
+      if (parts.length >= 2) return motor.phases === 1 ? parts[0] : (motor.conn === 'D' ? parts[0] : parts[1]);
+      if (parts.length === 1) return parts[0];
+    }
+    return motor.U;
+  }
+
+  /* Тепловой цикл при повторных пусках: нагрев за время пуска (по Iэкв) и
+     охлаждение в паузе; возвращает установившийся пик температуры и запас. */
+  function thermalCycle(motor, opts) {
+    opts = opts || {};
+    const starts = +opts.startsPerHour || 0;
+    if (!(starts > 0)) return null;
+    const interval = 3600 / starts;
+    const tStart = Math.max(0, +opts.tStart || 0);
+    const runTime = Math.min(tStart, interval);
+    const restTime = Math.max(0, interval - runTime);
+    const Ieq = +opts.Ieq > 0 ? +opts.Ieq : motor.i;
+    const tauHeat = Math.max(1, motor.tauMin) * 60;
+    const tauCool = Math.max(1, motor.coolTau) * 60;
+    const tAmb = motor.tempAmbient;
+    const tssRun = tAmb + motor.riseRated * Math.pow(Ieq / motor.i, 2);
+    const a = Math.exp(-runTime / tauHeat);
+    const b = Math.exp(-restTime / tauCool);
+    const T0 = (tAmb * (1 - b) + b * tssRun * (1 - a)) / Math.max(1e-9, 1 - a * b);
+    const Tpeak = tssRun + (T0 - tssRun) * a;
+    const Tmin = tAmb + (Tpeak - tAmb) * b;
+    let tLimit = Infinity;
+    if (T0 >= motor.tempLimit) tLimit = 0;
+    else if (tssRun > motor.tempLimit) {
+      const den = tssRun - T0;
+      if (den > 0) tLimit = -tauHeat * Math.log((tssRun - motor.tempLimit) / den);
+    }
+    return {
+      starts: starts, interval: interval, runTime: runTime, restTime: restTime,
+      tssRun: tssRun, T0: T0, Tpeak: Tpeak, Tmin: Tmin, tLimit: tLimit,
+      ok: Tpeak <= motor.tempLimit
+    };
+  }
+
   /* ---------- подбор двигателя ---------- */
   function selectMotor(reqP2, poles) {
     const list = D.MOTOR_DB.filter(function (m) { return !poles || m.poles === poles; });
@@ -3314,24 +3522,44 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
     const motor = buildMotor(cfg);
     const Is = motor.i;
     const iStart = startingCurrent(motor, cfg);
-    const breaker0 = selectBreaker(Is, iStart, {
+    const breakerOpts = isc => ({
       startMethod: cfg.startMethod, curve: cfg.curve, type: cfg.breakerType, series: cfg.series,
       magSet: cfg.mccbMag, upstream: cfg.upstreamIn, phases: motor.phases,
       upstreamSeries: cfg.upstreamSeries, upstreamCurve: cfg.upstreamCurve,
       upstream2: cfg.upstream2In, upstream2Series: cfg.upstream2Series, upstream2Curve: cfg.upstream2Curve,
-      isc: cfg.isc
+      isc: isc
     });
+    const iscManual = +cfg.isc || 6;
+    const breaker0 = selectBreaker(Is, iStart, breakerOpts(iscManual));
     const Uline = motor.U;
     // Кабель выбирается и по рабочему току, и по номиналу аппарата защиты
     const cable = selectCable(Math.max(Is, breaker0.In), iStart, Object.assign({}, cfg.cable, { voltage: Uline, phases: motor.phases, Irun: Is, dropLimit: cfg.dropLimit, cosphi: motor.cos }));
+    const scCalc = cfg.scMode === 'calc' ? shortCircuit(cfg, cable, motor) : null;
+    const isc = scCalc ? scCalc.IscKa : iscManual;
+    const breaker = scCalc ? selectBreaker(Is, iStart, breakerOpts(isc)) : breaker0;
     const op = operatingPoint(motor, cfg.load, cable, Uline);
-    const breaker = breaker0;
     const contactor = selectContactor(motor.p2, Is);
     const relay = selectThermal(Is);
     const fuse = selectFuse(Is);
     const drop = voltageDrop(op.I, cable.length, cable.section, cable.material, op.cos, Uline, motor.phases, cable.insulation, cable.parallel);
     const dropStart = voltageDrop(iStart, cable.length, cable.section, cable.material, 0.30, Uline, motor.phases, cable.insulation, cable.parallel);
-    const sc = scCheck(cable.section, +cfg.isc || 6, cable.material, cable.insulation, breaker.In);
+    const sc = scCheck(cable.section, isc, cable.material, cable.insulation, breaker.In);
+    const nominalU = nominalMotorVoltage(motor, cfg);
+    const supplyDevPct = (motor.U - nominalU) / nominalU * 100;
+    const terminalDevPct = (op.U - nominalU) / nominalU * 100;
+    const unbalance = clamp(+cfg.voltageUnbalance || 0, 0, 20);
+    const tempRiseFactor = 1 + 2 * unbalance * unbalance / 100;
+    const derate = 1 / Math.sqrt(tempRiseFactor);
+    const tempUnbalance = motor.tempAmbient + (op.temp - motor.tempAmbient) * tempRiseFactor;
+    const voltage = {
+      nominalU: nominalU, supplyU: motor.U, terminalU: op.U,
+      supplyDevPct: supplyDevPct, terminalDevPct: terminalDevPct,
+      unbalance: unbalance, tempRiseFactor: tempRiseFactor, derate: derate,
+      tempUnbalance: tempUnbalance,
+      okSupply: Math.abs(supplyDevPct) <= 10,
+      okTerminal: Math.abs(terminalDevPct) <= 10,
+      okUnbalance: unbalance <= 2
+    };
     const checks = {
       cable: cable.allow >= Is,
       drop: drop.pct <= (+cfg.dropLimit || 5),
@@ -3339,7 +3567,7 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       breakerCurrent: breaker.In >= Is,
       breakerCable: breaker.In <= cable.allow + 1e-9,
       breakerMag: breaker.okMag,
-      breakerIcu: (+cfg.isc || 6) <= breaker.icu,
+      breakerIcu: isc <= breaker.icu,
       breakerSel: breaker.okSel,
       sc: sc.ok,
       contactor: contactor.i >= Is,
@@ -3349,6 +3577,7 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
     return {
       motor: motor, iStart: iStart, cable: cable, op: op, breaker: breaker, contactor: contactor,
       relay: relay, fuse: fuse, drop: drop, dropStart: dropStart, sc: sc, checks: checks,
+      isc: isc, iscSource: scCalc ? 'calc' : 'manual', scCalc: scCalc, voltage: voltage,
       sweep: loadSweep(motor, cable, cfg.load, Uline)
     };
   }
@@ -3368,6 +3597,9 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
     selectThermal: selectThermal,
     selectFuse: selectFuse,
     scCheck: scCheck,
+    shortCircuit: shortCircuit,
+    thermalCycle: thermalCycle,
+    nominalMotorVoltage: nominalMotorVoltage,
     selectMotor: selectMotor,
     loadSweep: loadSweep,
     buildReport: buildReport,
@@ -3391,11 +3623,11 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
   const FONT_UI = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
   const THEMES = {
     dark: {
-      grid: 'rgba(255,255,255,0.055)', gridStrong: 'rgba(255,255,255,0.10)',
-      axis: 'rgba(255,255,255,0.16)', text: '#8fa0b8', textBright: '#c8d4e4',
-      tooltipBg: 'rgba(12,17,25,0.94)', tooltipBorder: 'rgba(255,255,255,0.14)',
-      refLine: 'rgba(255,180,84,0.5)', refText: 'rgba(255,180,84,0.8)',
-      panel: '#0f1620'
+      grid: 'rgba(255,255,255,0.08)', gridStrong: 'rgba(255,255,255,0.14)',
+      axis: 'rgba(255,255,255,0.28)', text: '#9aabc0', textBright: '#eef4fc',
+      tooltipBg: 'rgba(12,17,25,0.96)', tooltipBorder: 'rgba(255,255,255,0.22)',
+      refLine: 'rgba(255,192,106,0.65)', refText: 'rgba(255,192,106,0.95)',
+      panel: '#0f141d'
     },
     light: {
       grid: 'rgba(11,20,32,0.10)', gridStrong: 'rgba(11,20,32,0.18)',
@@ -3405,24 +3637,24 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       panel: '#ffffff'
     },
     graphite: {
-      grid: 'rgba(255,255,255,0.05)', gridStrong: 'rgba(255,255,255,0.09)',
-      axis: 'rgba(255,255,255,0.15)', text: '#8d969f', textBright: '#cfd6dd',
-      tooltipBg: 'rgba(20,23,26,0.95)', tooltipBorder: 'rgba(255,255,255,0.13)',
-      refLine: 'rgba(240,178,90,0.5)', refText: 'rgba(240,178,90,0.82)',
+      grid: 'rgba(255,255,255,0.075)', gridStrong: 'rgba(255,255,255,0.13)',
+      axis: 'rgba(255,255,255,0.26)', text: '#a3adb7', textBright: '#f2f4f7',
+      tooltipBg: 'rgba(20,23,26,0.96)', tooltipBorder: 'rgba(255,255,255,0.2)',
+      refLine: 'rgba(245,189,106,0.65)', refText: 'rgba(245,189,106,0.95)',
       panel: '#1a1e22'
     },
     ocean: {
-      grid: 'rgba(190,225,255,0.06)', gridStrong: 'rgba(190,225,255,0.11)',
-      axis: 'rgba(190,225,255,0.17)', text: '#7f9cb5', textBright: '#cfe4f6',
-      tooltipBg: 'rgba(9,26,41,0.95)', tooltipBorder: 'rgba(190,225,255,0.14)',
-      refLine: 'rgba(255,196,107,0.52)', refText: 'rgba(255,196,107,0.85)',
+      grid: 'rgba(190,225,255,0.08)', gridStrong: 'rgba(190,225,255,0.15)',
+      axis: 'rgba(190,225,255,0.28)', text: '#9bb7cf', textBright: '#eaf5ff',
+      tooltipBg: 'rgba(9,26,41,0.96)', tooltipBorder: 'rgba(190,225,255,0.22)',
+      refLine: 'rgba(255,208,127,0.65)', refText: 'rgba(255,208,127,0.95)',
       panel: '#0f2438'
     },
     warm: {
-      grid: 'rgba(60,45,25,0.07)', gridStrong: 'rgba(60,45,25,0.13)',
-      axis: 'rgba(60,45,25,0.22)', text: '#6b6154', textBright: '#2a2620',
-      tooltipBg: 'rgba(255,253,248,0.97)', tooltipBorder: 'rgba(60,45,25,0.15)',
-      refLine: 'rgba(168,106,18,0.55)', refText: 'rgba(140,88,12,0.9)',
+      grid: 'rgba(40,30,20,0.10)', gridStrong: 'rgba(40,30,20,0.18)',
+      axis: 'rgba(40,30,20,0.34)', text: '#55493c', textBright: '#1f1a14',
+      tooltipBg: 'rgba(255,253,248,0.98)', tooltipBorder: 'rgba(40,30,20,0.24)',
+      refLine: 'rgba(138,85,8,0.65)', refText: 'rgba(120,74,4,0.95)',
       panel: '#fffdf8'
     }
   };
@@ -4109,11 +4341,11 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
   root.MC.getChartTheme = function () { return THEME; };
   root.MC.CHART_THEMES = THEMES;
   root.MC.PALETTES = {
-    dark: { mint: '#46e0a5', blue: '#5aa9ff', amber: '#ffb454', pink: '#ff6b8b', violet: '#b98bff', cyan: '#4fd8e8', gray: '#8fa0b8', lime: '#c6e75a', overlay: '#ff9f5a' },
+    dark: { mint: '#5cf0b8', blue: '#6fb8ff', amber: '#ffc06a', pink: '#ff7f9c', violet: '#c6a0ff', cyan: '#5fe3f0', gray: '#9aabc0', lime: '#d2f06a', overlay: '#ffa45f' },
     light: { mint: '#077352', blue: '#1a5fb0', amber: '#8a5606', pink: '#b32648', violet: '#5b3bb0', cyan: '#0a6b80', gray: '#4f6176', lime: '#556f08', overlay: '#9c4f0c' },
-    graphite: { mint: '#8fd6b4', blue: '#7fb2ff', amber: '#f0b25a', pink: '#ff8a9b', violet: '#b9a0ff', cyan: '#8fd8e0', gray: '#a3adb6', lime: '#c9dd7a', overlay: '#ff9f5a' },
-    ocean: { mint: '#4be0d0', blue: '#6fb3ff', amber: '#ffc46b', pink: '#ff7f9e', violet: '#a99bff', cyan: '#5fe3f0', gray: '#8fa8bf', lime: '#c2e26a', overlay: '#ffa45f' },
-    warm: { mint: '#b1682f', blue: '#3a6ea5', amber: '#a86a12', pink: '#c94a5f', violet: '#7c5aa8', cyan: '#217f8c', gray: '#7d7264', lime: '#6f7a1a', overlay: '#b25a1e' }
+    graphite: { mint: '#9ee0c0', blue: '#8fc0ff', amber: '#f5bd6a', pink: '#ff9aa9', violet: '#c6b0ff', cyan: '#9fe3ea', gray: '#a3adb7', lime: '#d4e88a', overlay: '#ffa45f' },
+    ocean: { mint: '#5ff0e0', blue: '#82c0ff', amber: '#ffd07f', pink: '#ff93ad', violet: '#b8abff', cyan: '#6ff0f8', gray: '#9bb7cf', lime: '#cfe87a', overlay: '#ffb06a' },
+    warm: { mint: '#9a4f1c', blue: '#2f5f96', amber: '#8a5508', pink: '#b02e47', violet: '#654596', cyan: '#1f6f7a', gray: '#6f6252', lime: '#5f6b12', overlay: '#8f4a12' }
   };
   root.MC.CHART_COLORS = Object.assign({}, root.MC.PALETTES.dark);
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -4680,6 +4912,7 @@ Object.assign(window.MC_EN, {
   "✓ проверки пройдены": "✓ checks passed",
   "✕ есть замечания": "✕ issues found",
   "✗ нет": "✗ no",
+  "0 — авто": "0 — auto",
   "0,45 с": "0.45 s",
   "0,51 с": "0.51 s",
   "0,59 с": "0.59 s",
@@ -4888,6 +5121,8 @@ Object.assign(window.MC_EN, {
   "база": "base",
   "База": "Base",
   "База двигателей АИР": "AIR motor database",
+  "Бренд автомата": "Breaker brand",
+  "Бренд автомата: IEK, CHINT или ABB. Серия выбирается из выбранного бренда; при нехватке номинала автомат автоматически переключается на MCCB.": "Breaker brand: IEK, CHINT or ABB. The series is selected from the chosen brand; if the rating is insufficient, the breaker automatically switches to MCCB.",
   "В": "V",
   "В земле": "In ground",
   "В лотке / пучке": "In tray / bundle",
@@ -4907,6 +5142,7 @@ Object.assign(window.MC_EN, {
   "Время-токовая характеристика: автомат, пуск, кабель и вышестоящая защита": "Time-current characteristic: breaker, starting, cable and upstream protection",
   "Время-токовая характеристика: цепочка аппаратов, пуск и кабель": "Time-current characteristic: device chain, starting and cable",
   "Время, за которое перегрев достигает 63 % установившегося значения.": "Time for the temperature rise to reach 63 % of its steady-state value.",
+  "Вручную": "Manual",
   "Все": "All",
   "все ок": "all OK",
   "Вт": "W",
@@ -4958,6 +5194,7 @@ Object.assign(window.MC_EN, {
   "Для однофазных: 2/4/6/8 полюсов; это скорость, а не число обмоток (главная + пусковая).": "For single-phase motors: 2/4/6/8 poles; this is the speed, not the number of windings (main + starting).",
   "Для ответственных приводов (взрывоопасные зоны, пожарные системы, подъёмные механизмы) требуется индивидуальный расчёт и согласование с производителем оборудования.": "Critical drives (hazardous areas, fire systems, lifting equipment) require an individual calculation and coordination with the equipment manufacturer.",
   "Для PDF без колонтитулов используйте настольную версию или отключите «Верхние и нижние колонтитулы» в диалоге печати.": "For a PDF without headers and footers, use the desktop version or disable “Headers and footers” in the print dialog.",
+  "до {lim} А": "up to {lim} A",
   "До предела по нагреву": "Time to heating limit",
   "Дополнительные параметры": "Additional settings",
   "Допустимая просадка напряжения на двигателе при пуске. Обычно 10…15 %; влияет на выбор сечения.": "Permissible voltage dip at the motor during starting. Usually 10…15 %; it affects the choice of cross-section.",
@@ -5132,6 +5369,10 @@ Object.assign(window.MC_EN, {
   "Напряжение": "Voltage",
   "Напряжение — на зажимах двигателя с учётом кабеля; ток — при этом напряжении, поэтому на 100 % он может быть на 1–2 % выше Iн.": "Voltage is at the motor terminals including the cable; current is at that voltage, so at 100 % it can be 1–2 % above Iₙ.",
   "Напряжение и частота": "Voltage and frequency",
+  "Напряжение короткого замыкания трансформатора uк, %. Обычно 4…6 % для распределительных трансформаторов.": "Transformer short-circuit voltage uk, %. Usually 4…6 % for distribution transformers.",
+  "Напряжение на зажимах {u} В в пределах ±10 % от {n} В": "Terminal voltage {u} V within ±10 % of {n} V",
+  "Напряжение на зажимах {u} В отличается от номинала {n} В на {d} % — более ±10 %. Момент двигателя зависит от U²; проверьте сеть и сечение кабеля.": "Terminal voltage {u} V differs from the rated {n} V by {d} % — more than ±10 %. Motor torque depends on U²; check the supply and the cable cross-section.",
+  "Напряжение на зажимах {u} В отличается от номинала {n} В на {d} % — проверьте допустимое отклонение ±5…10 %.": "Terminal voltage {u} V differs from the rated {n} V by {d} % — check the permissible deviation of ±5…10 %.",
   "Напряжение сети": "Supply voltage",
   "Начальная": "Initial",
   "Начальное U": "Initial U",
@@ -5149,15 +5390,23 @@ Object.assign(window.MC_EN, {
   "не удалось сохранить файл: {e}": "could not save the file: {e}",
   "не удалось сохранить PDF: {e}": "could not save the PDF: {e}",
   "недостаточна": "insufficient",
+  "Несимметрия фаз": "Phase unbalance",
+  "Несимметрия фаз {u} % — выше 2 %: нагрев обмотки растёт примерно в {k} раза, допустимая нагрузка снижается до {d} %. Рекомендуется выравнивание фаз.": "Phase unbalance {u} % is above 2 %: winding heating rises by about {k}×, and the permissible load drops to {d} %. Phase balancing is recommended.",
+  "Несимметрия фаз {u} % — выше 5 %: нагрев обмотки растёт примерно в {k} раза, допустимая нагрузка снижается до {d} %. Проверьте питающую сеть.": "Phase unbalance {u} % is above 5 %: winding heating rises by about {k}×, and the permissible load drops to {d} %. Check the supply network.",
+  "Несимметрия фаз {u} % ≤ 2 %": "Phase unbalance {u} % ≤ 2 %",
+  "Несимметрия фаз {u} % в пределах 2 %: нагрев увеличивается на {p} %.": "Phase unbalance {u} % is within 2 %: heating increases by {p} %.",
+  "Несимметрия фаз питающей сети, %. Нагрев обмотки растёт примерно как 1 + 2·u²/100; при >2 % требуется проверка/снижение нагрузки.": "Supply phase unbalance, %. Winding heating rises approximately as 1 + 2·u²/100; above 2 % a check or load reduction is required.",
   "нет": "no",
   "нет данных": "no data",
   "нет данных пуска": "no start data",
   "Ничего": "None",
+  "Ном. U двигателя": "Motor rated U",
   "Номинал автомата": "Breaker rating",
   "Номинал аппарата 2 (вышестоящего) в цепочке защиты. 0 — не задан. Селективность проверяется по отсечке и тепловой зоне.": "Rating of device 2 (upstream) in the protection chain. 0 means not set. Selectivity is checked by the instantaneous trip and the thermal zone.",
   "Номинал аппарата 3 (следующего вышестоящего). 0 — не задан; учитывается только при заданном аппарате 2.": "Rating of device 3 (next upstream). 0 means not set; used only when device 2 is set.",
   "Номинал вышестоящего автомата для проверки селективности. 0 — не задан.": "Rating of the upstream breaker for the selectivity check. 0 means not set.",
   "Номинал, А": "Rating, A",
+  "Номинальное напряжение двигателя, В. 0 — автоматически: по каталогу (с учётом схемы Y/Δ) или по напряжению сети.": "Motor rated voltage, V. 0 means automatic: from the catalogue (taking the Y/Δ connection into account) or from the supply voltage.",
   "Номинальный ток": "Rated current",
   "Номинальный ток Iн": "Rated current Iₙ",
   "норма": "normal",
@@ -5191,6 +5440,7 @@ Object.assign(window.MC_EN, {
   "опрокидывание": "stall",
   "Основные параметры": "Main parameters",
   "Основные формулы": "Main formulas",
+  "Отклонение напряжения": "Voltage deviation",
   "Отключающая способность": "Breaking capacity",
   "Отключающая способность 36 кА достаточна для тока КЗ 3,0 кА.": "Breaking capacity 36 kA is sufficient for a short-circuit current of 3.0 kA.",
   "Отключающая способность 6 кА достаточна для тока КЗ 3,0 кА.": "Breaking capacity 6 kA is sufficient for a short-circuit current of 3.0 kA.",
@@ -5225,6 +5475,7 @@ Object.assign(window.MC_EN, {
   "ошибка файла проекта": "project file error",
   "ошибка: {m}": "error: {m}",
   "Падение напряжения": "Voltage drop",
+  "Падение напряжения ≤ {v} %": "Voltage drop ≤ {v} %",
   "Падение напряжения ≤ 5,0 %": "Voltage drop ≤ 5.0 %",
   "Падение напряжения 1,61 % не превышает лимит 5,0 %.": "Voltage drop 1.61 % is within the 5.0 % limit.",
   "Падение напряжения 2,93 % не превышает лимит 5,0 %.": "Voltage drop 2.93 % is within the 5.0 % limit.",
@@ -5248,11 +5499,16 @@ Object.assign(window.MC_EN, {
   "ПВХ / резина": "PVC / rubber",
   "ПВХ / резина — 70 °C": "PVC / rubber — 70 °C",
   "Перейти к моделированию пуска": "Open the start simulation",
+  "Перейти к расчёту": "Skip to calculation",
   "Переключение светлой и тёмной темы, повторный запуск обучения и кнопка «Печать / PDF» — отчёт с таблицами и графиками.": "Light/dark theme switch, restart of the guided tour and the \"Print / PDF\" button — a report with tables and charts.",
   "перекрытие отсечки": "instantaneous trip zones overlap",
   "перекрытие отсечки и тепловой зоны": "instantaneous trip and thermal zone overlap",
   "Переходные процессы": "Transients",
   "Переходные процессы (пуск)": "Transients (start)",
+  "Переходный процесс: напряжение и частота от времени": "Transient: voltage and frequency versus time",
+  "Переходный процесс: ток статора от времени": "Transient: stator current versus time",
+  "Переходный процесс: частота вращения и скольжение от времени": "Transient: rotational speed and slip versus time",
+  "Переходный процесс: электромагнитный момент от времени": "Transient: electromagnetic torque versus time",
   "Печать / PDF": "Print / PDF",
   "Печать или сохранение в PDF": "Print or save as PDF",
   "Пик пуска {i} А": "Starting peak {i} A",
@@ -5264,12 +5520,14 @@ Object.assign(window.MC_EN, {
   "по моменту": "by torque",
   "по мощности": "by power",
   "по току": "by current",
+  "По трансформатору и кабелю": "From transformer and cable",
   "Поделиться расчётом": "Share calculation",
   "Подсказка": "Tip",
   "Пока нет сохранённых вариантов. Нажмите «+ вариант» в строке итога.": "No saved variants yet. Press the '+ variant' button in the result row.",
   "Показать графики": "Show charts",
   "Показать результат": "Show result",
   "Полезная мощность на валу P₂. Потребляемая мощность P₁ = P₂/η, ток — по P₁ и cosφ.": "Output power at the shaft P₂. Input power P₁ = P₂/η; the current follows from P₁ and cosφ.",
+  "Полная мощность питающего трансформатора, кВ·А. Используется для расчёта Zт = uк%·U²/Sн.": "Rated power of the supply transformer, kVA. Used to calculate Zt = uk%·U²/Sn.",
   "Полная мощность S": "Apparent power S",
   "Полная S": "Apparent S",
   "Полюса": "Poles",
@@ -5284,6 +5542,7 @@ Object.assign(window.MC_EN, {
   "потери 1 854 Вт": "losses 1,854 W",
   "потери 2 442 Вт": "losses 2,442 W",
   "Потери в линии": "Line losses",
+  "Потери короткого замыкания трансформатора Pк, кВт. Влияют на активную составляющую Rт; при 0 считается чисто индуктивное Zт.": "Transformer short-circuit losses Pk, kW. They affect the resistive component Rt; at 0 the impedance Zt is purely inductive.",
   "Потребляемая и полезная мощность": "Input and output power",
   "Потребляемая мощность P₁": "Input power P₁",
   "Потребляемая P₁": "Input power P₁",
@@ -5292,10 +5551,12 @@ Object.assign(window.MC_EN, {
   "предел класса F: 155 °C": "class F limit: 155 °C",
   "Предел температуры": "Temperature limit",
   "Предел температуры обмотки: B — 130 °C, F — 155 °C, H — 180 °C.": "Winding temperature limit: B — 130 °C, F — 155 °C, H — 180 °C.",
+  "Предел, А": "Limit, A",
   "Предохранитель": "Fuse",
   "Предохранитель aM": "Fuse aM",
   "При снижении нагрузки КПД и cosφ падают.": "As the load falls, efficiency and cosφ fall.",
   "при текущей нагрузке": "at current load",
+  "при Iкз {isc} кА частичная": "partial at Isc {isc} kA",
   "Причина: двигатель не выходит на рабочую скорость. Проверьте момент нагрузки, схему обмоток и способ пуска.": "Cause: the motor fails to reach operating speed. Check the load torque, the winding connection and the starting method.",
   "Причина: нагрузка выше номинальной; двигатель не дотягивает до рабочей точки. Проверьте запас по моменту.": "Cause: the load is above rated and the motor cannot reach the operating point. Check the torque margin.",
   "Причина: постоянная мощность — момент при нулевой скорости стремится к бесконечности. Нужна разгрузка/сцепление или ПЧ с разгрузкой.": "Cause: constant power — torque at zero speed tends to infinity. Unloading/clutch is needed, or a VFD with unloading.",
@@ -5321,6 +5582,7 @@ Object.assign(window.MC_EN, {
   "Просадка напряжения при пуске 12,0 % — двигатель запустится, но момент снизится примерно на 23 %.": "Starting voltage dip 12.0 % — the motor will start, but torque drops by about 23 %.",
   "Просадка напряжения при пуске 12,6 % — двигатель запустится, но момент снизится примерно на 24 %.": "Starting voltage dip 12.6 % — the motor will start, but the torque will drop by about 24 %.",
   "Просадка при пуске": "Starting voltage dip",
+  "Просадка при пуске ≤ {v} %": "Starting voltage dip ≤ {v} %",
   "Просадка при пуске ≤ 15 %": "Starting voltage dip ≤ 15 %",
   "Прямой пуск (DOL)": "Direct on-line (DOL)",
   "Пунктир —": "Dashed —",
@@ -5371,6 +5633,7 @@ Object.assign(window.MC_EN, {
   "Расчёт носит справочный характер. Каталожные данные — серия АИР; для ответственных приводов проверьте параметры по паспортам и проектной документации. Сформировано в «Асинхронный двигатель — инженерный расчёт» · v0.7.7.": "The calculation is for reference only. Catalogue data are for the AIR series; for critical drives verify the parameters against the nameplates and the design documentation. Generated in \"Induction motor — engineering calculation\" · v0.7.7.",
   "Расчёт по мощности": "Calculation by power",
   "Расчёт по мощности · однофазный, конденсаторный (типовые данные)": "Calculation by power · single-phase, capacitor type (typical data)",
+  "расчёт по сети": "calculated from supply",
   "расчёт пуска…": "calculating start…",
   "Расчётные величины": "Calculated values",
   "Расчётный ток пуска": "Design starting current",
@@ -5399,11 +5662,13 @@ Object.assign(window.MC_EN, {
   "Сделано с помощью DeepSeek": "Made with DeepSeek",
   "селективна": "selective",
   "Селективность": "Selectivity",
+  "Селективность {a}→{b} {ok} (отсечка {r}×, тепловая зона {t}, предел {lim} А).": "Selectivity {a}→{b} {ok} (trip {r}×, thermal zone {t}, limit {lim} A).",
   "Селективность {a}→{b} {ok} (отсечка {r}×, тепловая зона {t}).": "Selectivity {a}→{b} {ok} (trip {r}×, thermal zone {t}).",
   "Селективность {r}× {ok}.": "Selectivity {r}× {ok}.",
   "Селективность аппаратов": "Device selectivity",
   "Селективность не обеспечена: аппарат {a} {ia} А → аппарат {b} {ib} А — {why} (отсечка {r}×, тепло {t}×). Увеличьте номинал или измените кривую вышестоящего аппарата.": "Selectivity not ensured: device {a} {ia} A → device {b} {ib} A — {why} (trip {r}×, thermal {t}×). Increase the rating or change the curve of the upstream device.",
   "селективность недостаточна": "selectivity insufficient",
+  "Селективность пары {a}→{b} частичная: полная до {lim} А, а ток КЗ {isc} кА. При КЗ возможен одновременный сброс; увеличьте ступень или проверьте по кривым производителя.": "Selectivity of pair {a}→{b} is partial: full up to {lim} A, while the fault current is {isc} kA. A simultaneous trip is possible at a fault; increase the step or check manufacturer curves.",
   "Селективность цепочки": "Chain selectivity",
   "Селективность цепочки {chain} обеспечена: пары {pairs}.": "Chain selectivity {chain} ensured: pairs {pairs}.",
   "Серия": "Series",
@@ -5459,6 +5724,7 @@ Object.assign(window.MC_EN, {
   "Сохранить проект": "Save project",
   "Способ": "Method",
   "Способ задания": "Input method",
+  "Способ задания тока КЗ: вручную или расчётом по трансформатору и выбранному кабелю (Zт + Zкаб).": "Method for setting the short-circuit current: manually or calculated from the transformer and the selected cable (Zt + Zcable).",
   "Способ задания: каталог АИР, мощность P₂, ток I или момент M. От него зависит, какие поля нужно заполнить.": "Input method: AIR catalogue, power P₂, current I or torque M. It determines which fields have to be filled in.",
   "Способ прокладки": "Installation method",
   "Способ прокладки: открыто, лоток, труба/стена, земля. Учитывается коэффициентом допустимого тока.": "Installation method: open air, tray, conduit/wall, ground. Taken into account by the ampacity correction factor.",
@@ -5499,6 +5765,7 @@ Object.assign(window.MC_EN, {
   "Тепловое реле": "Thermal overload relay",
   "Тепловой запас при {n} пусках/час": "Thermal margin at {n} starts/h",
   "Тепловой режим": "Thermal mode",
+  "Тепловой цикл: пик температуры {t} °C выше предела {lim} °C при {n} стартах/ч. Увеличьте паузу или снизьте нагрузку.": "Thermal cycle: peak temperature {t} °C exceeds the limit {lim} °C at {n} starts/h. Increase the pause or reduce the load.",
   "Термическая стойкость": "Thermal withstand",
   "Тип": "Type",
   "Тип автомата": "Breaker type",
@@ -5528,6 +5795,7 @@ Object.assign(window.MC_EN, {
   "Ток статора": "Stator current",
   "Ток I(t)": "Current I(t)",
   "Точки в % от nн и Mн через «;». Например: 0:0; 50:50; 100:100. Масштаб задаёт ползунок нагрузки.": "Points in % of nₙ and Mₙ, separated by a semicolon. For example: 0:0; 50:50; 100:100. The load slider sets the scale.",
+  "Трансформатор": "Transformer",
   "Трёхжильный кабель, 3 нагруженные жилы, воздух, 25 °C (ПУЭ) / 30 °C (IEC). Для однофазной нагрузки — 2 жилы (поправка 1,12).": "Three-core cable, 3 loaded cores, air, 25 °C (PUE) / 30 °C (IEC). For a single-phase load — 2 cores (correction factor 1.12).",
   "Трёхфазный или однофазный двигатель. Для однофазного ток считается по I = P₁/(U·cosφ), без √3.": "Three-phase or single-phase motor. For a single-phase motor the current is calculated as I = P₁/(U·cosφ), without √3.",
   "Труба": "Conduit",
@@ -5601,6 +5869,7 @@ Object.assign(window.MC_EN, {
   "I²t кабеля": "Cable I²t",
   "Iдоп = Iтабл · kтемп · kгруп · kспособ · kизол · kпарал": "Iadm = Itable · ktemp · kgroup · kmethod · kins · kpar",
   "Iдоп = Iтабл · kтемп · kгруп · kспособ · kизол · kпарал ΔU = √3 · I · (R·cosφ + X·sinφ)": "Iadm = Itable · ktemp · kgroup · kmethod · kinsul · kpar ΔU = √3 · I · (R·cosφ + X·sinφ)",
+  "Iкз ≈ {i} кА: Zт {zt} Ом, Zкаб {zc} Ом, Z∑ {z} Ом.": "Isc ≈ {i} kA: Zt {zt} Ω, Zcable {zc} Ω, ZΣ {z} Ω.",
   "Iн": "Iₙ",
   "Iн {i} А": "Iₙ {i} A",
   "Iн = P₁/(√3·U·cosφ) — линейный ток статора при номинальной нагрузке.": "Iₙ = P₁/(√3·U·cosφ) — line current of the stator at rated load.",
@@ -5644,6 +5913,7 @@ Object.assign(window.MC_EN, {
   "P₁ 16,85 кВт": "P₁ 16.85 kW",
   "P₁, кВт": "P₁, kW",
   "P₂, кВт": "P₂, kW",
+  "Pк": "Pk",
   "PDF и PNG используют только отмеченные графики. Кнопка PDF в шапке — тот же выбор.": "PDF and PNG use only the selected charts. The PDF button in the header uses the same selection.",
   "PDF сохранён: {p}": "PDF saved: {p}",
   "PNG сохранено: {n}": "PNG saved: {n}",
@@ -5667,6 +5937,7 @@ Object.assign(window.MC_EN, {
   "U двигателя": "Motor voltage",
   "U, %": "U, %",
   "U, В": "U, V",
+  "uк": "uk",
   "X кабеля": "Cable X",
   "Y / звезда": "Y / star",
   "Δ / треугольник": "Δ / delta",
@@ -6099,7 +6370,10 @@ Object.assign(window.MC_EN, {
     projectName: '', projectLogo: '', loadType: 'quadratic', loadPct: 75, jExtra: 0.3, loadCurve: [[0, 0], [25, 25], [50, 55], [75, 80], [100, 100]], loadUnload: 0, loadRelease: 20,
     cable: { standard: 'pue', material: 'cu', insulation: 'pvc', laying: 'open', length: 50, ambient: 25, group: 1, loaded: 3, parallel: 'auto', startDropLimit: 15, considerStartDrop: true },
     dropLimit: 5, startMethod: 'dol', curve: 'D', isc: 6,
+    scMode: 'manual', scTrafoKva: 1000, scUkPct: 6, scPkKw: 10,
+    voltageUnbalance: 0, motorNominalU: 0,
     breakerType: 'mcb', breakerSeries: 'abb-s200', mccbMag: 10, upstreamIn: 0,
+    mcbCurve: 'D', breakerAuto: false, breakerPreferredSeries: '', breakerPreferredType: '', breakerPreferredCurve: '',
     upstreamSeries: '', upstreamCurve: '', upstream2In: 0, upstream2Series: '', upstream2Curve: '',
     sim: { tSwitch: 2, tRamp: 6, uStart: 30, iLimit: 3, duration: 20, speed: 1, overlay: 'none' },
     charts: { torque: true, iu: true, speed: true, eff: true, power: true },
@@ -6188,7 +6462,11 @@ Object.assign(window.MC_EN, {
     chartIU: 'Ток и напряжение от нагрузки',
     chartSpeed: 'Скорость, скольжение и частота ротора от нагрузки',
     chartEff: 'КПД и коэффициент мощности от нагрузки',
-    chartPower: 'Потребляемая, полезная мощность и потери от нагрузки'
+    chartPower: 'Потребляемая, полезная мощность и потери от нагрузки',
+    chartSimN: 'Переходный процесс: частота вращения и скольжение от времени',
+    chartSimI: 'Переходный процесс: ток статора от времени',
+    chartSimT: 'Переходный процесс: электромагнитный момент от времени',
+    chartSimU: 'Переходный процесс: напряжение и частота от времени'
   };
   function applyChartLabels() {
     Object.keys(CHART_LABELS).forEach(k => {
@@ -6309,6 +6587,7 @@ Object.assign(window.MC_EN, {
     motorStarts: 'Пусков в час — тепловой запас. 0 — не учитывать; для частых пусков укажите реальное число.',
     motorCoolTau: 'Постоянная охлаждения двигателя, мин. Используется для оценки теплового режима между пусками.',
     brkSeries: 'Серия автомата: IEK, CHINT, ABB; MCB или MCCB. От неё зависят кривые и уставки.',
+    brkBrand: 'Бренд автомата: IEK, CHINT или ABB. Серия выбирается из выбранного бренда; при нехватке номинала автомат автоматически переключается на MCCB.',
     brkCurve: 'Кривая MCB (B/C/D/K/Z) или уставка MCCB (TMD/TMA). Для 380/660 и пуска часто нужна D.',
     vtcUpstream: 'Номинал аппарата 2 (вышестоящего) в цепочке защиты. 0 — не задан. Селективность проверяется по отсечке и тепловой зоне.',
     vtcUpstreamSeries: 'Серия аппарата 2. «Как у автомата» — та же серия, что у нижестоящего.',
@@ -6335,6 +6614,12 @@ Object.assign(window.MC_EN, {
     mccbMag: 'Уставка отсечки MCCB в кратностях Iн. Должна быть выше расчётного пускового тока.',
     upstream: 'Номинал вышестоящего автомата для проверки селективности. 0 — не проверять. Для токовой селективности отношение обычно ≥ 1,6.',
     isc: 'Ожидаемый ток КЗ в точке подключения. Проверяются Icu автомата и термическая стойкость кабеля по I²t.',
+    scMode: 'Способ задания тока КЗ: вручную или расчётом по трансформатору и выбранному кабелю (Zт + Zкаб).',
+    scTrafoKva: 'Полная мощность питающего трансформатора, кВ·А. Используется для расчёта Zт = uк%·U²/Sн.',
+    scUkPct: 'Напряжение короткого замыкания трансформатора uк, %. Обычно 4…6 % для распределительных трансформаторов.',
+    scPkKw: 'Потери короткого замыкания трансформатора Pк, кВт. Влияют на активную составляющую Rт; при 0 считается чисто индуктивное Zт.',
+    voltageUnbalance: 'Несимметрия фаз питающей сети, %. Нагрев обмотки растёт примерно как 1 + 2·u²/100; при >2 % требуется проверка/снижение нагрузки.',
+    motorNominalU: 'Номинальное напряжение двигателя, В. 0 — автоматически: по каталогу (с учётом схемы Y/Δ) или по напряжению сети.',
     simMethod: 'Способ пуска для моделирования. Синхронизирован с основным способом пуска в параметрах.',
     simOverlay: 'Второй способ пуска для наложения на графики. Его кривые рисуются пунктиром; «нет» отключает сравнение.',
     segSimSpeed: 'Скорость воспроизведения моделирования: 0,25× — медленно и подробно, 2× — быстро.',
@@ -6418,7 +6703,9 @@ Object.assign(window.MC_EN, {
     voltage: 'voltage', p2: 'p2', current: 'current', torque: 'torque', speedRpm: 'speedRpm',
     eff: 'eff', cos: 'cos', slip: 'slip', kst: 'kst', mst: 'mst', mmax: 'mmax',
     jMotor: 'jMotor', jExtra: 'jExtra', tauMotor: 'tauMotor', motorAmbient: 'motorAmbient', len: 'cable.length', ambient: 'cable.ambient',
-    group: 'cable.group', dropLimit: 'dropLimit', isc: 'isc', startDrop: 'cable.startDropLimit'
+    group: 'cable.group', dropLimit: 'dropLimit', isc: 'isc', startDrop: 'cable.startDropLimit',
+    voltageUnbalance: 'voltageUnbalance', motorNominalU: 'motorNominalU',
+    scTrafoKva: 'scTrafoKva', scUkPct: 'scUkPct', scPkKw: 'scPkKw'
   };
 
   function setIfIdle(id, v) {
@@ -6448,7 +6735,9 @@ Object.assign(window.MC_EN, {
     $('#laying').value = state.cable.laying;
     $('#startMethod').value = state.startMethod;
     fillBreakerSeries();
+    fillBreakerBrands();
     $('#brkSeries').value = state.breakerSeries;
+    $('#brkBrand').value = MC.vtc.get(state.breakerSeries).brand;
     fillBreakerCurves();
     $('#brkCurve').value = state.curve;
     $('#vtcUpstream').value = state.upstreamIn;
@@ -6470,6 +6759,8 @@ Object.assign(window.MC_EN, {
     $('#simIlimit').value = state.sim.iLimit;
     $('#simDuration').value = state.sim.duration;
     $('#simOverlay').value = state.sim.overlay;
+    $('#scMode').value = state.scMode || 'manual';
+    updateScUI();
     updateOverlayNote();
     syncSeg('#segPhases', state.phases);
     syncSeg('#segFreq', state.freq);
@@ -6528,7 +6819,9 @@ Object.assign(window.MC_EN, {
     const box = $(sel);
     if (!box) return;
     Array.from(box.querySelectorAll('button')).forEach(b => {
-      b.classList.toggle('active', String(b.dataset.val) === String(val));
+      const on = String(b.dataset.val) === String(val);
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
 
@@ -6568,13 +6861,40 @@ Object.assign(window.MC_EN, {
   function fillBreakerCurves() {
     const s = MC.vtc.get(state.breakerSeries);
     const el = $('#brkCurve');
-    const cur = s.curves.includes(state.curve) ? state.curve : s.curves[0];
+    let cur;
+    if (s.type === 'mccb') {
+      cur = s.curves.includes(state.curve) ? state.curve : s.curves[0];
+    } else {
+      const pref = state.mcbCurve || state.curve;
+      cur = s.curves.includes(pref) ? pref : (s.curves.includes('D') ? 'D' : s.curves[0]);
+      state.mcbCurve = cur;
+    }
     el.innerHTML = s.curves.map(c => `<option value="${c}">${s.type === 'mccb' ? tf('Уставка {c}', { c }) : tf('Кривая {c}', { c })}</option>`).join('');
     el.value = cur;
     state.curve = cur;
     state.breakerType = s.type;
     $('#fieldCurve').classList.toggle('hidden', s.type === 'mccb');
     $('#fieldMccb').classList.toggle('hidden', s.type !== 'mccb');
+  }
+
+  function clearBreakerAuto() {
+    state.breakerAuto = false;
+    state.breakerPreferredSeries = '';
+    state.breakerPreferredType = '';
+    state.breakerPreferredCurve = '';
+  }
+
+  function fillBreakerBrands() {
+    const el = $('#brkBrand');
+    if (!el || el.options.length) return;
+    const brands = [];
+    MC.vtc.list().forEach(s => { if (brands.indexOf(s.brand) < 0) brands.push(s.brand); });
+    brands.forEach(b => {
+      const o = document.createElement('option');
+      o.value = b;
+      o.textContent = b;
+      el.appendChild(o);
+    });
   }
 
   /* Селекторы серии/кривой для вышестоящих аппаратов 2 и 3.
@@ -6670,6 +6990,13 @@ Object.assign(window.MC_EN, {
       if (el) el.disabled = ro;
     });
     $('#autoTypical').checked = state.autoTypical;
+  }
+
+  function updateScUI() {
+    const calc = state.scMode === 'calc';
+    const fi = $('#fieldIsc'), fc = $('#fieldScCalc');
+    if (fi) fi.classList.toggle('hidden', calc);
+    if (fc) fc.classList.toggle('hidden', !calc);
   }
 
   function updateSimVisibility() {
@@ -6770,9 +7097,9 @@ Object.assign(window.MC_EN, {
       dropLimit: +state.dropLimit,
       softLimit: +state.sim.iLimit,
       startMethod: state.startMethod,
-      curve: state.curve,
+      curve: state.breakerAuto && state.breakerPreferredCurve ? state.breakerPreferredCurve : state.curve,
       breakerType: state.breakerType,
-      series: state.breakerSeries,
+      series: state.breakerAuto && state.breakerPreferredSeries ? state.breakerPreferredSeries : state.breakerSeries,
       mccbMag: +state.mccbMag,
       upstreamIn: +state.upstreamIn,
       upstreamSeries: state.upstreamSeries || '',
@@ -6780,7 +7107,13 @@ Object.assign(window.MC_EN, {
       upstream2In: +state.upstream2In || 0,
       upstream2Series: state.upstream2Series || '',
       upstream2Curve: state.upstream2Curve || '',
-      isc: +state.isc
+      isc: +state.isc,
+      scMode: state.scMode || 'manual',
+      scTrafoKva: +state.scTrafoKva || 1000,
+      scUkPct: +state.scUkPct || 6,
+      scPkKw: +state.scPkKw || 0,
+      voltageUnbalance: +state.voltageUnbalance || 0,
+      motorNominalU: +state.motorNominalU || 0
     };
   }
 
@@ -6822,12 +7155,25 @@ Object.assign(window.MC_EN, {
       return;
     }
     lastRep = rep;
+    const wantSeries = state.breakerAuto && state.breakerPreferredSeries ? state.breakerPreferredSeries : state.breakerSeries;
     if (rep.breaker && rep.breaker.series && rep.breaker.series !== state.breakerSeries) {
+      if (rep.breaker.series !== wantSeries) {
+        if (!state.breakerAuto) {
+          state.breakerPreferredSeries = state.breakerSeries;
+          state.breakerPreferredType = state.breakerType;
+          state.breakerPreferredCurve = state.breakerType === 'mcb' ? (state.mcbCurve || state.curve) : state.curve;
+          state.breakerAuto = true;
+        }
+      } else if (state.breakerAuto) {
+        clearBreakerAuto();
+      }
       state.breakerSeries = rep.breaker.series;
       state.breakerType = rep.breaker.type;
       state.curve = rep.breaker.curve || state.curve;
+      if (state.breakerType === 'mcb') state.mcbCurve = state.curve;
       fillBreakerCurves();
       if ($('#brkSeries')) $('#brkSeries').value = state.breakerSeries;
+      if ($('#brkBrand')) $('#brkBrand').value = rep.breaker.brand || MC.vtc.get(state.breakerSeries).brand;
       if ($('#brkCurve')) $('#brkCurve').value = state.curve;
       syncSeg('#segBrk', state.breakerType);
     }
@@ -6980,28 +7326,61 @@ Object.assign(window.MC_EN, {
     });
   }
 
-  function checksList(rep) {
+  function thermalCycleFor(rep) {
+    const starts = +state.motorStartsPerHour || 0;
+    if (!(starts > 0)) return null;
+    const cmp = (compareData || []).find(x => x.method === state.startMethod);
+    if (!cmp || cmp.tStart == null) return null;
+    return E.thermalCycle(rep.motor, {
+      startsPerHour: starts, tStart: cmp.tStart, Ieq: cmp.ieq || rep.iStart
+    });
+  }
+
+  function renderScHint(rep) {
+    const el = $('#scCalcHint');
+    if (!el || !rep) return;
+    if (rep.iscSource === 'calc' && rep.scCalc) {
+      const sc = rep.scCalc;
+      el.innerHTML = tf('Iкз ≈ {i} кА: Zт {zt} Ом, Zкаб {zc} Ом, Z∑ {z} Ом.', {
+        i: nf(sc.IscKa, 2), zt: nf(sc.Zt, 4), zc: nf(Math.sqrt(sc.Rc * sc.Rc + sc.Xc * sc.Xc), 4), z: nf(sc.Z, 4)
+      });
+    } else {
+      el.textContent = '';
+    }
+  }
+
+  /* Единый список проверок: используется в вердикте, на вкладке «Кабель и защита»,
+     в отчёте и в XLSX. severity: bad — замечание, warn — предупреждение. */
+  function buildChecks(rep) {
     const th = thermalStart(rep);
     const list = [
-      ['Сечение по нагреву', rep.checks.cable],
-      ['Падение напряжения ≤ ' + nf(state.dropLimit, 1) + ' %', rep.checks.drop],
-      ['Просадка при пуске ≤ ' + nf(state.cable.startDropLimit, 0) + ' %', rep.checks.startDrop],
-      ['Автомат ≥ рабочего тока', rep.checks.breakerCurrent],
-      ['Автомат ≤ тока кабеля', rep.checks.breakerCable],
-      ['Отсечка выше Iп', rep.checks.breakerMag]
+      { key: 'cable', label: 'Сечение по нагреву', ok: rep.checks.cable, severity: 'bad' },
+      { key: 'drop', label: tf('Падение напряжения ≤ {v} %', { v: nf(state.dropLimit, 1) }), ok: rep.checks.drop, severity: 'warn' },
+      { key: 'startDrop', label: tf('Просадка при пуске ≤ {v} %', { v: nf(state.cable.startDropLimit, 0) }), ok: rep.checks.startDrop, severity: 'bad' },
+      { key: 'breakerCurrent', label: 'Автомат ≥ рабочего тока', ok: rep.checks.breakerCurrent, severity: 'bad' },
+      { key: 'breakerCable', label: 'Автомат ≤ тока кабеля', ok: rep.checks.breakerCable, severity: 'bad' },
+      { key: 'breakerMag', label: 'Отсечка выше Iп', ok: rep.checks.breakerMag, severity: 'warn' },
+      { key: 'temp', label: tf('Температура обмотки {t} °C ≤ предела {lim} °C', { t: nf(rep.op.temp, 0), lim: rep.motor.tempLimit }), ok: rep.op.temp <= rep.motor.tempLimit, severity: 'bad' }
     ];
-    list.push([tf('Температура обмотки {t} °C ≤ предела {lim} °C', { t: nf(rep.op.temp, 0), lim: rep.motor.tempLimit }), rep.op.temp <= rep.motor.tempLimit]);
-    if (th.incomplete) list.push([tf('Пуск завершён за {d} с', { d: nf(th.duration, 0) }), false]);
-    else if (th.level) list.push(['Пуск не выходит за тепловую характеристику', th.level !== 'bad']);
-    if (th.duty) list.push([tf('Тепловой запас при {n} пусках/час', { n: th.duty.starts }), th.duty.ok]);
+    if (th.incomplete) list.push({ key: 'startComplete', label: tf('Пуск завершён за {d} с', { d: nf(th.duration, 0) }), ok: false, severity: 'bad' });
+    else if (th.level) list.push({ key: 'thermal', label: 'Пуск в тепловой зоне автомата', ok: th.level !== 'bad', severity: 'bad' });
+    if (th.duty) list.push({ key: 'duty', label: tf('Тепловой запас при {n} пусках/час', { n: th.duty.starts }), ok: th.duty.ok, severity: 'warn' });
     list.push(
-      ['Icu ≥ тока КЗ', rep.checks.breakerIcu],
-      ['Термическая стойкость', rep.checks.sc],
-      ['Контактор AC-3', rep.checks.contactor],
-      ['Устойчивость при нагрузке', !rep.op.stalled]
+      { key: 'icu', label: 'Icu ≥ тока КЗ', ok: rep.checks.breakerIcu, severity: 'bad' },
+      { key: 'sc', label: 'Термическая стойкость', ok: rep.checks.sc, severity: 'bad' },
+      { key: 'contactor', label: 'Контактор AC-3', ok: rep.checks.contactor, severity: 'bad' },
+      { key: 'stability', label: 'Устойчивость при нагрузке', ok: !rep.op.stalled, severity: 'bad' }
     );
-    if (chainPairs(rep).length) list.push([chainPairs(rep).length > 1 ? 'Селективность цепочки' : 'Селективность', rep.checks.breakerSel]);
+    if (rep.voltage) {
+      list.push({ key: 'voltage', label: tf('Напряжение на зажимах {u} В в пределах ±10 % от {n} В', { u: nf(rep.voltage.terminalU, 0), n: nf(rep.voltage.nominalU, 0) }), ok: rep.voltage.okTerminal, severity: 'bad' });
+      list.push({ key: 'unbalance', label: tf('Несимметрия фаз {u} % ≤ 2 %', { u: nf(rep.voltage.unbalance, 1) }), ok: rep.voltage.unbalance <= 2, severity: 'warn' });
+    }
+    if (chainPairs(rep).length) list.push({ key: 'selectivity', label: chainPairs(rep).length > 1 ? 'Селективность цепочки' : 'Селективность', ok: rep.checks.breakerSel, severity: 'bad' });
     return list;
+  }
+
+  function checksList(rep) {
+    return buildChecks(rep).map(x => [x.label, x.ok]);
   }
 
   /* Переходные процессы для отчёта: прогоняем сценарий отдельно, на время
@@ -7201,13 +7580,16 @@ Object.assign(window.MC_EN, {
           tf('отсечка {r}×, тепло {t}×', {
             r: nf(pair.ratio, 2), t: pair.thermalRatio == null ? '∞' : nf(pair.thermalRatio, 2)
           });
-        cls = pair.ok ? 'ok' : 'bad';
+        if (pair.ok && !pair.limitOk && lastRep.breaker.chain && lastRep.breaker.chain.iscA) {
+          verdict += ' · ' + tf('при Iкз {isc} кА частичная', { isc: nf(lastRep.breaker.chain.iscA / 1000, 1) });
+        }
+        cls = pair.ok ? (pair.limitOk ? 'ok' : 'warn') : 'bad';
       } else if (i === rDevs.length - 1) {
         verdict = t('верхний в цепочке');
       }
       const tripTxt = d.mag[0] !== d.mag[1] ? nf(d.magTrip, 0) + '…' + nf(d.magTripMax, 0) : nf(d.magTrip, 0);
       const typeTxt = d.type === 'mccb' ? 'MCCB · ' + tf('Уставка {c}', { c: d.curve }) : tf('Кривая {c}', { c: d.curve });
-      return `<tr><td>${devLabel(i)}</td><td>${d.brand} ${d.seriesName} · ${typeTxt}</td><td class="r">${nf(d.In, 0)}</td><td class="r">${tripTxt}</td><td class="${cls}">${verdict}</td></tr>`;
+      return `<tr><td>${devLabel(i)}</td><td>${d.brand} ${d.seriesName} · ${typeTxt}</td><td class="r">${nf(d.In, 0)}</td><td class="r">${tripTxt}</td><td class="r">${pair ? nf(pair.limit, 0) : '—'}</td><td class="${cls}">${verdict}</td></tr>`;
     }).join('');
     const thTxt = th.pending ? t('не рассчитана')
       : th.incomplete ? t('не проверена (пуск не завершён)')
@@ -7240,7 +7622,7 @@ Object.assign(window.MC_EN, {
   td, th { padding: 4px 6px; border-bottom: 1px solid #e7edf5; font-size: 9.3pt; vertical-align: top; }
   th { text-align: left; color: #5b6b7f; font-size: 8pt; text-transform: uppercase; letter-spacing: .06em; }
   .r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .ok { color: #0f7a5a; } .bad { color: #b52e4c; }
+  .ok { color: #0f7a5a; } .bad { color: #b52e4c; } .warn { color: #9a5f05; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
   .grid figure { margin: 0; page-break-inside: avoid; }
@@ -7271,6 +7653,8 @@ Object.assign(window.MC_EN, {
   ['КПД / cosφ', nf(m.eff, 1) + ' % / ' + nf(m.cos, 3)],
   ['Питание', m.phases === 1 ? '1 фаза, L/N' : '3 фазы'],
   ...(m.phases === 1 ? [['Тип однофазного', t1name]] : [['Схема обмоток', m.conn === 'D' ? 'Δ' : 'Y']]),
+  ['Отклонение напряжения', nf(lastRep.voltage.terminalDevPct, 1) + ' %'],
+  ['Несимметрия фаз', nf(lastRep.voltage.unbalance, 1) + ' %'],
   ['Класс изоляции', m.motorClass + ' (' + m.tempLimit + ' °C)'],
   ['Способ пуска', methodLabel(state.startMethod)],
   ['Расчётный ток пуска', nf(lastRep.iStart, 0) + ' А'],
@@ -7285,7 +7669,7 @@ Object.assign(window.MC_EN, {
   ['Автомат', nu(b.In, 0, 'А') + ' · ' + (m.phases === 1 ? '1P · ' : '3P · ') + (b.type === 'mccb' ? 'MCCB' : 'MCB ' + b.curve) + (brkSeries ? ' · ' + brkSeries : '')],
   ['Отсечка', nu(b.magTrip, 0, 'А') + tf(' ({k}×Iн)', { k: b.mag })],
   ['Icu', nf(b.icu, 0) + ' кА'],
-  ['Ток КЗ', nf(state.isc, 1) + ' кА'],
+  ['Ток КЗ', nf(lastRep.isc != null ? lastRep.isc : state.isc, 1) + ' кА' + (lastRep.iscSource === 'calc' ? ' (' + t('расчёт по сети') + ')' : '')],
   ['Тепловое реле', nf(lastRep.relay.lo, 1) + '…' + nf(lastRep.relay.hi, 1) + ' ' + t('А') + ' (' + t('уставка') + ' ' + nf(lastRep.relay.set, 1) + ' ' + t('А') + ')'],
   ['Тепловая зона', thTxt],
   ['Контактор', nf(lastRep.contactor.i, 0) + ' А / ' + nf(lastRep.contactor.kw, 0) + ' кВт'],
@@ -7319,6 +7703,7 @@ Object.assign(window.MC_EN, {
   ['J нагрузки', nf(+state.jExtra || 0, 2) + ' кг·м²'],
   ['Разгрузка на пуске', +state.loadUnload ? nf(state.loadUnload, 0) + ' %' : 'нет'],
   ['Среда двигателя', nf(m.tempAmbient, 0) + ' °C'],
+  ...(lastRep.iscSource === 'calc' ? [['Трансформатор', nf(state.scTrafoKva, 0) + ' кВ·А · uк ' + nf(state.scUkPct, 1) + ' % · Pк ' + nf(state.scPkKw, 1) + ' кВт']] : []),
   ['Пуск', m.hotStart ? tf('горячий, {p} %', { p: nf(m.hotPct, 0) }) : 'холодный'],
   ['Пусков в час', nf(m.startsPerHour, 0)],
   ['Класс перегрузки', m.overloadClass + ''],
@@ -7360,7 +7745,7 @@ ${hasVtc ? `
 <h2>ВТХ: защита и пуск</h2>
 <figure><h3>${t('Время-токовая характеристика')}</h3><img src="${vtcImg}" alt=""></figure>
 <h3>${t('Селективность аппаратов')}</h3>
-<table><thead><tr><th>${t('Аппарат')}</th><th>${t('Серия / кривая')}</th><th class="r">${t('Номинал, А')}</th><th class="r">${t('Отсечка, А')}</th><th>${t('Вывод')}</th></tr></thead><tbody>${chainRows}</tbody></table>
+<table><thead><tr><th>${t('Аппарат')}</th><th>${t('Серия / кривая')}</th><th class="r">${t('Номинал, А')}</th><th class="r">${t('Отсечка, А')}</th><th class="r">${t('Предел, А')}</th><th>${t('Вывод')}</th></tr></thead><tbody>${chainRows}</tbody></table>
 </section>` : ''}
 ${noCharts ? `<p class="hint">${t('Графики не выбраны для экспорта.')}</p>` : ''}
 <div class="note">Расчёт носит справочный характер. Каталожные данные — серия АИР; для ответственных приводов проверьте параметры по паспортам и проектной документации. Сформировано в «Асинхронный двигатель — инженерный расчёт» · v0.13.1.<br>Для PDF без колонтитулов используйте настольную версию или отключите «Верхние и нижние колонтитулы» в диалоге печати.<br>Сделано с помощью <b>DeepSeek</b> · идейный вдохновитель — <b>Виктор Ханас</b> · <a href="mailto:khanas.viktor@gmail.com">khanas.viktor@gmail.com</a></div>
@@ -7401,6 +7786,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     renderPoint(rep);
     renderThermal(rep);
     renderWarnings(rep);
+    renderScHint(rep);
     renderCharts(rep);
     if (state.tab === 'cable') renderCableTab(rep);
     renderVariants();
@@ -7436,16 +7822,12 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   function renderVerdict(rep) {
     const m = rep.motor, c = rep.cable, b = rep.breaker;
     const name = m.catalog ? m.catalog.type : 'Двигатель ' + nf(m.p2, 1) + ' кВт';
-    const motorHot = rep.op.temp > rep.motor.tempLimit;
     const motorWarm = rep.op.temp > rep.motor.tempLimit - 25;
-    const th = thermalStart(rep);
-    const hasChain = chainPairs(rep).length > 0;
-    const bad = !rep.checks.cable || !rep.checks.breakerCurrent || !rep.checks.breakerCable ||
-      !rep.checks.breakerIcu || !rep.checks.sc || !rep.checks.contactor || rep.op.stalled ||
-      !rep.checks.startDrop || th.level === 'bad' || th.incomplete || motorHot ||
-      (hasChain && !rep.checks.breakerSel);
-    const warn = !rep.checks.drop || !rep.checks.breakerMag || !rep.checks.overload ||
-      th.level === 'warn' || (th.duty && !th.duty.ok) || motorWarm;
+    const chk = buildChecks(rep);
+    const chainPartial = chainPairs(rep).some(p => p.ok && !p.limitOk);
+    const cyc = thermalCycleFor(rep);
+    const bad = chk.some(x => !x.ok && x.severity === 'bad');
+    const warn = chk.some(x => !x.ok && x.severity === 'warn') || !rep.checks.overload || motorWarm || chainPartial || (cyc && !cyc.ok);
     const stateTxt = bad ? '<span class="bad">✕ есть замечания</span>' : warn ? '<span class="warn">! проверьте условия</span>' : '<span class="ok">✓ проверки пройдены</span>';
     $('#verdict').innerHTML = `
       <b>${name}</b><span class="sep"></span>
@@ -7594,11 +7976,12 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   function chainSummary(rep) {
     const pairs = chainPairs(rep);
     if (!pairs.length) return '';
-    return ' ' + pairs.map(p => tf('Селективность {a}→{b} {ok} (отсечка {r}×, тепловая зона {t}).', {
+    return ' ' + pairs.map(p => tf('Селективность {a}→{b} {ok} (отсечка {r}×, тепловая зона {t}, предел {lim} А).', {
       a: p.from + 1, b: p.to + 1,
       ok: p.ok ? t('обеспечена') : t('недостаточна'),
       r: nf(p.ratio, 2),
-      t: p.thermalRatio == null ? '∞' : nf(p.thermalRatio, 2)
+      t: p.thermalRatio == null ? '∞' : nf(p.thermalRatio, 2),
+      lim: nf(p.limit, 0)
     })).join(' ');
   }
 
@@ -7606,6 +7989,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     const el = $('#chainTable');
     if (!el) return;
     const devs = chainDevices(rep), pairs = chainPairs(rep);
+    const iscKa = rep.breaker.chain && rep.breaker.chain.iscA ? rep.breaker.chain.iscA / 1000 : 0;
     const rows = devs.map((d, i) => {
       const pair = pairs.find(p => p.from === i);
       let selTxt = '—', selCls = '';
@@ -7617,7 +8001,10 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
             r: nf(pair.ratio, 2),
             t: pair.thermalRatio == null ? '∞' : nf(pair.thermalRatio, 2)
           });
-        selCls = pair.ok ? 'ok' : 'bad';
+        if (pair.ok && !pair.limitOk && iscKa > 0) {
+          selTxt += ' · ' + tf('при Iкз {isc} кА частичная', { isc: nf(iscKa, 1) });
+        }
+        selCls = pair.ok ? (pair.limitOk ? 'ok' : 'warn') : 'bad';
       } else if (i === devs.length - 1) {
         selTxt = t('верхний в цепочке');
       }
@@ -7628,11 +8015,12 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         <td>${d.brand} ${d.seriesName} · ${typeTxt}</td>
         <td class="num">${nf(d.In, 0)}</td>
         <td class="num">${tripTxt}</td>
+        <td class="num">${pair ? nf(pair.limit, 0) : '—'}</td>
         <td class="${selCls}">${selTxt}</td>
       </tr>`;
     }).join('');
     el.innerHTML = `<table>
-      <thead><tr><th>${t('Аппарат')}</th><th>${t('Серия / кривая')}</th><th class="num">${t('Номинал, А')}</th><th class="num">${t('Отсечка, А')}</th><th>${t('Вывод')}</th></tr></thead>
+      <thead><tr><th>${t('Аппарат')}</th><th>${t('Серия / кривая')}</th><th class="num">${t('Номинал, А')}</th><th class="num">${t('Отсечка, А')}</th><th class="num">${t('Предел, А')}</th><th>${t('Вывод')}</th></tr></thead>
       <tbody>${rows}</tbody></table>`;
   }
 
@@ -7898,8 +8286,12 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     $('#thermalTag').textContent = warm ? 'горячий' : 'холодный';
     $('#thermalTag').className = 'panel-tag ' + (warm ? 'warn' : 'ok');
     const lim = isFinite(op.timeToLimit) ? 'до предела ' + nf(op.timeToLimit, 0) + ' мин' : 'предел не достигается';
+    const cyc = thermalCycleFor(rep);
+    const cycTxt = cyc
+      ? ' · цикл: пик <b>' + nf(cyc.Tpeak, 0) + ' °C</b> (' + (cyc.ok ? 'запас ' + nf(m.tempLimit - cyc.Tpeak, 0) + ' °C' : 'выше предела') + ')'
+      : '';
     $('#thermalFoot').innerHTML = 'Начальная <b>' + nf(op.tempStart || m.tempAmbient, 0) + ' °C</b> · установившаяся <b>' + nf(op.temp, 0) + ' °C</b> · предел ' + m.tempLimit + ' °C · ' + lim +
-      '. Класс ' + m.overloadClass + ' · пусков/час ' + m.startsPerHour + ' · охлаждение ' + m.coolTau + ' мин.';
+      '. Класс ' + m.overloadClass + ' · пусков/час ' + m.startsPerHour + ' · охлаждение ' + m.coolTau + ' мин.' + cycTxt;
   }
 
   function renderPoint(rep) {
@@ -8034,9 +8426,48 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
           }));
         });
       }
+      selPairs.filter(p => p.ok && !p.limitOk).forEach(p => {
+        const iscKa = (rep.breaker.chain && rep.breaker.chain.iscA ? rep.breaker.chain.iscA : 0) / 1000;
+        add('warn', tf('Селективность пары {a}→{b} частичная: полная до {lim} А, а ток КЗ {isc} кА. При КЗ возможен одновременный сброс; увеличьте ступень или проверьте по кривым производителя.', {
+          a: p.from + 1, b: p.to + 1, lim: nf(p.limit, 0), isc: nf(iscKa, 1)
+        }));
+      });
     }
-    if (ch.breakerIcu) add('ok', `Отключающая способность ${nf(rep.breaker.icu, 0)} кА достаточна для тока КЗ ${nf(state.isc, 1)} кА.`);
-    else add('bad', `Ток КЗ ${nf(state.isc, 1)} кА превышает отключающую способность ${nf(rep.breaker.icu, 0)} кА. Нужен аппарат с большей Icu.`);
+    const iscEff = rep.isc != null ? rep.isc : +state.isc;
+    if (ch.breakerIcu) add('ok', `Отключающая способность ${nf(rep.breaker.icu, 0)} кА достаточна для тока КЗ ${nf(iscEff, 1)} кА.`);
+    else add('bad', `Ток КЗ ${nf(iscEff, 1)} кА превышает отключающую способность ${nf(rep.breaker.icu, 0)} кА. Нужен аппарат с большей Icu.`);
+
+    const v = rep.voltage;
+    if (v) {
+      if (Math.abs(v.terminalDevPct) > 10) {
+        add('bad', tf('Напряжение на зажимах {u} В отличается от номинала {n} В на {d} % — более ±10 %. Момент двигателя зависит от U²; проверьте сеть и сечение кабеля.', {
+          u: nf(v.terminalU, 0), n: nf(v.nominalU, 0), d: nf(v.terminalDevPct, 1)
+        }));
+      } else if (Math.abs(v.terminalDevPct) > 5) {
+        add('warn', tf('Напряжение на зажимах {u} В отличается от номинала {n} В на {d} % — проверьте допустимое отклонение ±5…10 %.', {
+          u: nf(v.terminalU, 0), n: nf(v.nominalU, 0), d: nf(v.terminalDevPct, 1)
+        }));
+      }
+      if (v.unbalance > 5) {
+        add('bad', tf('Несимметрия фаз {u} % — выше 5 %: нагрев обмотки растёт примерно в {k} раза, допустимая нагрузка снижается до {d} %. Проверьте питающую сеть.', {
+          u: nf(v.unbalance, 1), k: nf(v.tempRiseFactor, 2), d: nf(v.derate * 100, 0)
+        }));
+      } else if (v.unbalance > 2) {
+        add('warn', tf('Несимметрия фаз {u} % — выше 2 %: нагрев обмотки растёт примерно в {k} раза, допустимая нагрузка снижается до {d} %. Рекомендуется выравнивание фаз.', {
+          u: nf(v.unbalance, 1), k: nf(v.tempRiseFactor, 2), d: nf(v.derate * 100, 0)
+        }));
+      } else if (v.unbalance > 0) {
+        add('ok', tf('Несимметрия фаз {u} % в пределах 2 %: нагрев увеличивается на {p} %.', {
+          u: nf(v.unbalance, 1), p: nf((v.tempRiseFactor - 1) * 100, 1)
+        }));
+      }
+    }
+    const cyc = thermalCycleFor(rep);
+    if (cyc && !cyc.ok) {
+      add('warn', tf('Тепловой цикл: пик температуры {t} °C выше предела {lim} °C при {n} стартах/ч. Увеличьте паузу или снизьте нагрузку.', {
+        t: nf(cyc.Tpeak, 0), lim: nf(rep.motor.tempLimit, 0), n: nf(cyc.starts, 0)
+      }));
+    }
 
     if (ch.sc) add('ok', `Кабель термически стоек к I²t при КЗ (Smin ≈ ${nf(rep.sc.sMin, 1)} мм² ≤ ${nf(c.section, 1)} мм²).`);
     else add('warn', `По условию I²t при КЗ требуется ≈ ${nf(rep.sc.sMin, 1)} мм² (принято ${nf(c.section, 1)} мм²). Проверьте токоограничение автомата.`);
@@ -8181,9 +8612,10 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       <thead><tr><th>Аппарат</th><th>Параметр</th><th>Проверка</th></tr></thead>
       <tbody>
         <tr><td>Автомат</td><td class="num">${nu(b.In, 0, 'А')}, ${b.type === 'mccb' ? 'MCCB ' + b.mag + '×' + t('Iн') : tf('кривая {c}', { c: b.curve })}</td><td>${rep.checks.breakerCurrent && rep.checks.breakerCable ? '<span class="badge ok">ок</span>' : '<span class="badge bad">нет</span>'}</td></tr>
-        <tr><td>Селективность</td><td class="num">${chainSet ? chainAll + ' ' + t('А') : 'не задана'}</td><td>${rep.checks.breakerSel ? '<span class="badge ok">ок</span>' : '<span class="badge warn">проверить</span>'}</td></tr>
+        <tr><td>Селективность</td><td class="num">${chainSet ? chainAll + ' ' + t('А') + (rep.breaker.chain && rep.breaker.chain.limit ? ' · ' + tf('до {lim} А', { lim: nf(rep.breaker.chain.limit, 0) }) : '') : 'не задана'}</td><td>${rep.checks.breakerSel ? (rep.breaker.chain && !rep.breaker.chain.limitOk ? '<span class="badge warn">частичная</span>' : '<span class="badge ok">ок</span>') : '<span class="badge warn">проверить</span>'}</td></tr>
         <tr><td>Отсечка</td><td class="num">${nf(b.magTrip, 0)} А</td><td>${rep.checks.breakerMag ? '<span class="badge ok">ок</span>' : '<span class="badge bad">ложный пуск</span>'}</td></tr>
         <tr><td>Тепловая зона</td><td class="num">${th.trip != null ? tf('{tr} с / пуск {ts} с', { tr: nf(Math.max(th.trip, 0.02), 2), ts: th.tStart != null ? nf(th.tStart, 2) : '?' }) + (th.Ieq && th.Istart && Math.abs(th.Ieq - th.Istart) / Math.max(th.Istart, 1) > 0.03 ? ' · ' + tf('экв. {ieq} А', { ieq: nf(th.Ieq, 0) }) : '') : '—'}</td><td>${th.level === 'bad' ? '<span class="badge bad">расход</span>' : th.level === 'warn' ? '<span class="badge warn">граница</span>' : th.level === 'ok' ? '<span class="badge ok">ок</span>' : '—'}</td></tr>
+        <tr><td>Ток КЗ</td><td class="num">${nf(rep.isc != null ? rep.isc : state.isc, 1)} кА${rep.iscSource === 'calc' ? ' · ' + t('расчёт по сети') : ''}</td><td>${rep.checks.breakerIcu ? '<span class="badge ok">ок</span>' : '<span class="badge bad">Icu мало</span>'}</td></tr>
         <tr><td>Icu</td><td class="num">${nf(b.icu, 0)} кА</td><td>${rep.checks.breakerIcu ? '<span class="badge ok">ок</span>' : '<span class="badge bad">мало</span>'}</td></tr>
         <tr><td>Тепловое реле</td><td class="num">${nf(r.lo, r.lo % 1 ? 1 : 0)}…${nf(r.hi, r.hi % 1 ? 1 : 0)} А</td><td><span class="badge ok">уставка ${nf(r.set, 1)} А</span></td></tr>
         <tr><td>Контактор</td><td class="num">${nf(rep.contactor.i, 0)} А / ${nf(rep.contactor.kw, 1)} кВт</td><td>${rep.checks.contactor ? '<span class="badge ok">ок</span>' : '<span class="badge bad">мало</span>'}</td></tr>
@@ -8191,30 +8623,12 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         <tr><td>I²t кабеля</td><td class="num">Smin ${nf(rep.sc.sMin, 1)} мм²</td><td>${rep.sc.ok ? '<span class="badge ok">ок</span>' : '<span class="badge warn">проверить</span>'}</td></tr>
       </tbody></table>`;
 
-    const chk = [
-      ['Сечение по нагреву', rep.checks.cable],
-      ['Падение напряжения ≤ ' + nf(state.dropLimit, 1) + ' %', rep.checks.drop],
-      ['Просадка при пуске ≤ ' + nf(state.cable.startDropLimit, 0) + ' %', rep.checks.startDrop],
-      ['Автомат ≥ рабочего тока', rep.checks.breakerCurrent],
-      ['Автомат ≤ тока кабеля', rep.checks.breakerCable],
-      ['Отсечка выше Iп (с учётом пуска)', rep.checks.breakerMag]
-    ];
-    chk.push([tf('Температура обмотки {t} °C ≤ предела {lim} °C', { t: nf(rep.op.temp, 0), lim: rep.motor.tempLimit }), rep.op.temp <= rep.motor.tempLimit]);
-    if (th.incomplete) chk.push([tf('Пуск завершён за {d} с', { d: nf(th.duration, 0) }), false]);
-    else if (th.level) chk.push(['Пуск в тепловой зоне автомата', th.level !== 'bad']);
-    if (th.duty) chk.push([tf('Тепловой запас при {n} пусках/час', { n: th.duty.starts }), th.duty.ok]);
-    chk.push(
-      ['Icu ≥ тока КЗ', rep.checks.breakerIcu],
-      ['Термическая стойкость', rep.checks.sc],
-      ['Контактор AC-3', rep.checks.contactor],
-      ['Устойчивость при нагрузке', !rep.op.stalled]
-    );
-    if (chainSet) chk.push([chainPairs(rep).length > 1 ? 'Селективность цепочки' : 'Селективность', rep.checks.breakerSel]);
+    const chk = buildChecks(rep);
     $('#checksBody').innerHTML = `<div class="point-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-      ${chk.map(x => `<div class="point-item ${x[1] ? 'accent' : 'bad'}"><div class="pl">${x[0]}</div><div class="pv" style="font-size:12px">${x[1] ? '✓ выполняется' : '× не выполняется'}</div></div>`).join('')}
+      ${chk.map(x => `<div class="point-item ${x.ok ? 'accent' : 'bad'}"><div class="pl">${x.label}</div><div class="pv" style="font-size:12px">${x.ok ? '✓ выполняется' : '× не выполняется'}</div></div>`).join('')}
     </div>`;
-    $('#checksTag').textContent = chk.every(x => x[1]) ? 'все ок' : 'есть замечания';
-    $('#checksTag').className = 'panel-tag ' + (chk.every(x => x[1]) ? 'ok' : 'warn');
+    $('#checksTag').textContent = chk.every(x => x.ok) ? 'все ок' : 'есть замечания';
+    $('#checksTag').className = 'panel-tag ' + (chk.every(x => x.ok) ? 'ok' : 'warn');
 
     $('#cableNotes').innerHTML = tHtml(`
       <p>Сечение выбрано по длительно допустимому току с поправками на температуру среды, число кабелей в пучке, способ прокладки и тип изоляции. Для двигателя с прямым пуском номинал автомата принимается ${nf(rep.breaker.rise, 2)}·Iн, чтобы исключить ложные срабатывания при пуске.</p>
@@ -8243,6 +8657,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     const topKey = compareKey(lastRep);
     if (topKey === lastCompareKey && compareData) {
       renderCompare();
+      renderThermal(lastRep);
       if (document.querySelector('[data-panel="calc"]').classList.contains('active') || document.querySelector('[data-panel="start"]').classList.contains('active')) renderStartPanel(lastRep);
       return;
     }
@@ -8252,6 +8667,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         const key = compareKey(lastRep);
         if (key === lastCompareKey && compareData) {
           renderCompare();
+          renderThermal(lastRep);
           if (document.querySelector('[data-panel="calc"]').classList.contains('active') || document.querySelector('[data-panel="start"]').classList.contains('active')) renderStartPanel(lastRep);
           return;
         }
@@ -8261,6 +8677,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         /* вердикт по тепловой зоне зависит от длительности пуска — пересчитать */
         renderVerdict(lastRep);
         renderWarnings(lastRep);
+        renderThermal(lastRep);
         if (document.querySelector('[data-panel="cable"]').classList.contains('active')) {
           drawVTC(lastRep);
           renderCableTab(lastRep);
@@ -8508,7 +8925,12 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   function switchTab(tab) {
     state.tab = tab;
     saveState();
-    $$('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    $$('.tab-btn').forEach(b => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.setAttribute('tabindex', on ? '0' : '-1');
+    });
     $$('.tab-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tab));
     moveUnderline();
     requestAnimationFrame(function () {
@@ -8541,8 +8963,9 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     bindSeg('#segMode', 'mode', () => { updateVisibility(); });
     bindSeg('#segStd', 'cable.standard', () => renderRef());
     bindSeg('#segMat', 'cable.material', () => renderRef());
-    bindSeg('#segCurve', 'curve');
+    bindSeg('#segCurve', 'curve', v => { state.mcbCurve = v; clearBreakerAuto(); });
     bindSeg('#segBrk', 'breakerType', () => {
+      clearBreakerAuto();
       const cur = MC.vtc.get(state.breakerSeries);
       const next = MC.vtc.list().find(x => x.type === state.breakerType && x.brand === cur.brand)
         || MC.vtc.list().find(x => x.type === state.breakerType);
@@ -8550,6 +8973,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         state.breakerSeries = next.id;
         fillBreakerCurves();
         if ($('#brkSeries')) $('#brkSeries').value = next.id;
+        if ($('#brkBrand')) $('#brkBrand').value = next.brand;
         if ($('#brkCurve')) $('#brkCurve').value = state.curve;
         syncSeg('#segBrk', state.breakerType);
       }
@@ -8579,15 +9003,48 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     bindNum('group', 'cable.group', 1, 9);
     bindNum('dropLimit', 'dropLimit', 1, 20);
     bindNum('isc', 'isc', 0.5, 200);
+    bindNum('voltageUnbalance', 'voltageUnbalance', 0, 20);
+    bindNum('motorNominalU', 'motorNominalU', 0, 1000);
+    bindNum('scTrafoKva', 'scTrafoKva', 10, 100000);
+    bindNum('scUkPct', 'scUkPct', 0.5, 20);
+    bindNum('scPkKw', 'scPkKw', 0, 500);
+    $('#scMode').addEventListener('change', e => {
+      state.scMode = e.target.value === 'calc' ? 'calc' : 'manual';
+      updateScUI();
+      schedule();
+    });
+    $('#brkBrand').addEventListener('change', e => {
+      clearBreakerAuto();
+      const brand = e.target.value;
+      const cur = MC.vtc.get(state.breakerSeries);
+      const next = MC.vtc.list().find(x => x.brand === brand && x.type === state.breakerType)
+        || MC.vtc.list().find(x => x.brand === brand);
+      if (next) {
+        state.breakerSeries = next.id;
+        fillBreakerCurves();
+        if ($('#brkSeries')) $('#brkSeries').value = next.id;
+        if ($('#brkCurve')) $('#brkCurve').value = state.curve;
+        syncSeg('#segBrk', state.breakerType);
+        fillUpstreamSelects();
+      }
+      schedule();
+    });
     $('#brkSeries').addEventListener('change', e => {
+      clearBreakerAuto();
       state.breakerSeries = e.target.value;
       fillBreakerCurves();
       $('#brkCurve').value = state.curve;
+      if ($('#brkBrand')) $('#brkBrand').value = MC.vtc.get(state.breakerSeries).brand;
       syncSeg('#segBrk', state.breakerType);
       fillUpstreamSelects();
       schedule();
     });
-    $('#brkCurve').addEventListener('change', e => { state.curve = e.target.value; schedule(); });
+    $('#brkCurve').addEventListener('change', e => {
+      clearBreakerAuto();
+      state.curve = e.target.value;
+      if (state.breakerType === 'mcb') state.mcbCurve = state.curve;
+      schedule();
+    });
     bindNum('vtcUpstream', 'upstreamIn', 0, 3000);
     bindNum('vtcUpstream2', 'upstream2In', 0, 3000);
     $('#vtcUpstreamSeries').addEventListener('change', e => {
@@ -8631,7 +9088,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     $('#insulation').addEventListener('change', e => { state.cable.insulation = e.target.value; schedule(); });
     $('#laying').addEventListener('change', e => { state.cable.laying = e.target.value; schedule(); });
     $('#parallel').addEventListener('change', e => { state.cable.parallel = e.target.value === 'auto' ? 'auto' : +e.target.value; schedule(); });
-    $('#mccbMag').addEventListener('change', e => { state.mccbMag = +e.target.value; schedule(); });
+    $('#mccbMag').addEventListener('change', e => { clearBreakerAuto(); state.mccbMag = +e.target.value; schedule(); });
     $('#loaded').addEventListener('change', e => { state.cable.loaded = +e.target.value; schedule(); });
     $('#motorClass').addEventListener('change', e => { state.motorClass = e.target.value; schedule(); });
     $('#motor1phType').addEventListener('change', e => { state.motor1phType = e.target.value; schedule(); });
@@ -8865,6 +9322,22 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     $('#tabs').addEventListener('click', e => {
       const b = e.target.closest('.tab-btn');
       if (b) switchTab(b.dataset.tab);
+    });
+    $('#tabs').addEventListener('keydown', e => {
+      const b = e.target.closest('.tab-btn');
+      if (!b) return;
+      const list = $$('.tab-btn');
+      const i = list.indexOf(b);
+      let next = -1;
+      if (e.key === 'ArrowRight') next = (i + 1) % list.length;
+      else if (e.key === 'ArrowLeft') next = (i - 1 + list.length) % list.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = list.length - 1;
+      if (next >= 0) {
+        e.preventDefault();
+        switchTab(list[next].dataset.tab);
+        list[next].focus();
+      }
     });
 
     // чипы графиков
@@ -9215,7 +9688,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     const pop = $('#palettePop');
     if (!pop) return;
     pop.innerHTML = THEME_LIST.map(x => `
-      <button class="palette-item" data-theme-id="${x.id}" role="menuitem">
+      <button class="palette-item" data-theme-id="${x.id}" role="menuitemradio" aria-checked="false">
         <span class="palette-sw" style="background:${swatchOf(x.id)}"></span>
         <span>${t(x.name)}</span><span class="chk">✓</span>
       </button>`).join('');
@@ -9225,7 +9698,11 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   function updatePaletteUI() {
     const pop = $('#palettePop');
     if (!pop) return;
-    pop.querySelectorAll('.palette-item').forEach(b => b.classList.toggle('active', b.dataset.themeId === state.theme));
+    pop.querySelectorAll('.palette-item').forEach(b => {
+      const on = b.dataset.themeId === state.theme;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
   }
 
   function paletteOpen() {
@@ -9238,6 +9715,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     if (!pop || !btn) return;
     buildPalette();
     pop.classList.add('show');
+    pop.setAttribute('aria-hidden', 'false');
     const r = btn.getBoundingClientRect();
     const w = pop.offsetWidth || 200, h = pop.offsetHeight || 260;
     pop.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
@@ -9249,6 +9727,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     const pop = $('#palettePop');
     if (!pop || !pop.classList.contains('show')) return;
     pop.classList.remove('show');
+    pop.setAttribute('aria-hidden', 'true');
     const btn = $('#btnPalette');
     if (btn) btn.setAttribute('aria-expanded', 'false');
   }
@@ -9320,6 +9799,8 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   function openDrawer() {
     drawerLastFocus = document.activeElement;
     document.body.classList.add('drawer-open');
+    const btn = $('#btnMenu');
+    if (btn) btn.setAttribute('aria-expanded', 'true');
     setTimeout(() => {
       const first = $('#sidebar').querySelector('button, input, select, textarea, a[href]');
       if (first) first.focus();
@@ -9327,6 +9808,8 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   }
   function closeDrawer() {
     document.body.classList.remove('drawer-open');
+    const btn = $('#btnMenu');
+    if (btn) btn.setAttribute('aria-expanded', 'false');
     if (drawerLastFocus && drawerLastFocus.focus) drawerLastFocus.focus();
   }
 

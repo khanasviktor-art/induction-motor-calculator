@@ -16,6 +16,8 @@
 </head>
 <body>
 
+<a class="skip-link" href="#mainContent">Перейти к расчёту</a>
+
 <header class="topbar">
   <div class="brand">
     <div class="brand-mark">
@@ -31,7 +33,7 @@
     </div>
   </div>
   <div class="topbar-actions">
-    <button class="btn icon mobile-only" id="btnMenu" aria-label="Открыть параметры">
+    <button class="btn icon mobile-only" id="btnMenu" aria-label="Открыть параметры" aria-expanded="false" aria-controls="sidebar">
       <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       Параметры
     </button>
@@ -56,11 +58,11 @@
         <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><rect x="3" y="4" width="14" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 17h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
       </button>
     </div>
-    <button class="btn icon" id="btnPalette" title="Цветовая схема" aria-label="Цветовая схема">
+    <button class="btn icon" id="btnPalette" title="Цветовая схема" aria-label="Цветовая схема" aria-haspopup="dialog" aria-expanded="false">
       <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 3.2a6.8 6.8 0 0 0 0 13.6c.9 0 1.5-.6 1.5-1.4 0-.4-.2-.8-.4-1-.2-.3-.4-.6-.4-.9 0-.7.6-1.3 1.4-1.3h1.2c1.8 0 3.2-1.5 3.2-3.3 0-3.1-2.9-5.7-6.5-5.7z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="7.4" cy="8.2" r="1.05" fill="currentColor"/><circle cx="10.1" cy="6.6" r="1.05" fill="currentColor"/><circle cx="12.8" cy="8.2" r="1.05" fill="currentColor"/></svg>
     </button>
-    <div class="palette-pop" id="palettePop" role="dialog" aria-label="Цветовая схема"></div>
-    <div class="status" id="status"><span class="pulse"></span><span id="statusText">готов</span></div>
+    <div class="palette-pop" id="palettePop" role="dialog" aria-label="Цветовая схема" aria-hidden="true"></div>
+    <div class="status" id="status" role="status" aria-live="polite"><span class="pulse"></span><span id="statusText">готов</span></div>
     <button class="btn ghost" id="btnPrint" title="Печать или сохранение в PDF">
       <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M5 7V3h10v4M5 14H3V9h14v5h-2M5 12h10v5H5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
       Печать / PDF
@@ -74,8 +76,8 @@
 
 <div class="drawer-backdrop" id="drawerBackdrop"></div>
 
-<main class="layout">
-  <aside class="sidebar" id="sidebar">
+<main class="layout" id="mainContent" tabindex="-1">
+  <aside class="sidebar" id="sidebar" aria-label="Параметры расчёта">
     <div class="drawer-head mobile-only">
       <span>Параметры расчёта</span>
       <button class="drawer-close" id="drawerClose" aria-label="Закрыть">×</button>
@@ -110,6 +112,17 @@
           <div class="seg small" id="segFreq">
             <button data-val="50" class="active">50 Гц</button>
             <button data-val="60">60 Гц</button>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="field">
+            <label for="voltageUnbalance">Несимметрия фаз</label>
+            <div class="input-wrap"><input id="voltageUnbalance" type="number" min="0" max="20" step="0.5" value="0"><span class="unit">%</span></div>
+          </div>
+          <div class="field">
+            <label for="motorNominalU">Ном. U двигателя</label>
+            <div class="input-wrap"><input id="motorNominalU" type="number" min="0" max="1000" step="5" value="0"><span class="unit">В</span></div>
+            <div class="hint">0 — авто</div>
           </div>
         </div>
         <div class="field" id="fieldConn">
@@ -388,6 +401,10 @@
           </div>
           <div class="hint">Свыше 125 А автоматически применяется MCCB</div>
         </div>
+        <div class="field">
+          <label for="brkBrand">Бренд автомата</label>
+          <select id="brkBrand"></select>
+        </div>
         <div class="field" id="fieldCurve">
           <label>Кривая автомата</label>
           <div class="seg small" id="segCurve">
@@ -407,8 +424,32 @@
           </select>
         </div>
         <div class="field">
+          <label for="scMode">Ток КЗ</label>
+          <select id="scMode">
+            <option value="manual" selected>Вручную</option>
+            <option value="calc">По трансформатору и кабелю</option>
+          </select>
+        </div>
+        <div class="field" id="fieldIsc">
           <label for="isc">Ток КЗ в точке подключения</label>
           <div class="input-wrap"><input id="isc" type="number" min="0.5" max="100" step="0.5" value="6"><span class="unit">кА</span></div>
+        </div>
+        <div id="fieldScCalc" class="hidden">
+          <div class="two-col">
+            <div class="field">
+              <label for="scTrafoKva">Трансформатор</label>
+              <div class="input-wrap"><input id="scTrafoKva" type="number" min="10" max="100000" step="10" value="1000"><span class="unit">кВ·А</span></div>
+            </div>
+            <div class="field">
+              <label for="scUkPct">uк</label>
+              <div class="input-wrap"><input id="scUkPct" type="number" min="0.5" max="20" step="0.1" value="6"><span class="unit">%</span></div>
+            </div>
+            <div class="field">
+              <label for="scPkKw">Pк</label>
+              <div class="input-wrap"><input id="scPkKw" type="number" min="0" max="500" step="0.5" value="10"><span class="unit">кВт</span></div>
+            </div>
+          </div>
+          <div class="hint" id="scCalcHint">—</div>
         </div>
         <button class="btn wide" id="btnToStart">
           <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path d="M6 4l9 6-9 6z" fill="currentColor"/></svg>
@@ -462,19 +503,19 @@
       </div>
     </div>
 
-    <nav class="tabs" id="tabs">
-      <button class="tab-btn active" data-tab="calc">Расчёт</button>
-      <button class="tab-btn" data-tab="charts">Графики</button>
-      <button class="tab-btn" data-tab="start">Пуск</button>
-      <button class="tab-btn" data-tab="cable">Кабель и защита</button>
-      <button class="tab-btn" data-tab="ref">Справочник</button>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Разделы">
+      <button class="tab-btn active" id="tabCalc" role="tab" aria-selected="true" aria-controls="panelCalc" data-tab="calc">Расчёт</button>
+      <button class="tab-btn" id="tabCharts" role="tab" aria-selected="false" aria-controls="panelCharts" tabindex="-1" data-tab="charts">Графики</button>
+      <button class="tab-btn" id="tabStart" role="tab" aria-selected="false" aria-controls="panelStart" tabindex="-1" data-tab="start">Пуск</button>
+      <button class="tab-btn" id="tabCable" role="tab" aria-selected="false" aria-controls="panelCable" tabindex="-1" data-tab="cable">Кабель и защита</button>
+      <button class="tab-btn" id="tabRef" role="tab" aria-selected="false" aria-controls="panelRef" tabindex="-1" data-tab="ref">Справочник</button>
       <div class="tab-underline" id="tabUnderline"></div>
     </nav>
 
     <div class="tab-panels">
 
       <!-- РАСЧЁТ -->
-      <div class="tab-panel active" data-panel="calc">
+      <div class="tab-panel active" id="panelCalc" role="tabpanel" aria-labelledby="tabCalc" data-panel="calc">
         <div class="kpis" id="kpis"></div>
         <div class="verdict" id="verdict"></div>
 
@@ -518,7 +559,7 @@
       </div>
 
       <!-- ГРАФИКИ -->
-      <div class="tab-panel" data-panel="charts">
+      <div class="tab-panel" id="panelCharts" role="tabpanel" aria-labelledby="tabCharts" data-panel="charts">
         <div class="chart-toolbar">
           <span class="toolbar-label">Показать графики</span>
           <div class="chart-chips" id="chartChips">
@@ -583,7 +624,7 @@
       </div>
 
       <!-- ПУСК -->
-      <div class="tab-panel" data-panel="start">
+      <div class="tab-panel" id="panelStart" role="tabpanel" aria-labelledby="tabStart" data-panel="start">
         <section class="panel sim-control">
           <div class="sim-head">
             <div>
@@ -698,7 +739,7 @@
       </div>
 
       <!-- КАБЕЛЬ -->
-      <div class="tab-panel" data-panel="cable">
+      <div class="tab-panel" id="panelCable" role="tabpanel" aria-labelledby="tabCable" data-panel="cable">
         <div class="grid-2 wide-left">
           <section class="panel">
             <div class="panel-head"><h3>Выбор сечения</h3><span class="panel-tag" id="cableTag2">—</span></div>
@@ -739,7 +780,7 @@
       </div>
 
       <!-- СПРАВОЧНИК -->
-      <div class="tab-panel" data-panel="ref">
+      <div class="tab-panel" id="panelRef" role="tabpanel" aria-labelledby="tabRef" data-panel="ref">
         <div class="grid-2">
           <section class="panel">
             <div class="panel-head"><h3>Основные формулы</h3></div>
