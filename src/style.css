@@ -1063,7 +1063,7 @@ tbody tr:hover td { background: rgba(var(--ink-rgb), 0.025); }
 .sim-settings { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 12px 17px 4px; }
 .sim-group { padding: 10px 12px 4px; border: 1px solid var(--line-soft); border-radius: 9px; background: rgba(var(--ink-rgb), .015); }
 .sim-group-title { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted-2); margin-bottom: 8px; }
-.sim-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.sim-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
 .sim-settings .field { margin-bottom: 8px; min-width: 0; }
 @media (max-width: 1180px) { .sim-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 540px) { .sim-grid { grid-template-columns: 1fr; } }

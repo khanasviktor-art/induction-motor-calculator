@@ -24,6 +24,8 @@ window.MC_EN = Object.assign(window.MC_EN || {}, {
   "Станок / мешалка": "Machine / mixer",
   "Кран / лебёдка": "Crane / winch",
   "Пресет: {name}": "Preset: {name}",
+  "Пресет времени": "Time preset",
+  "вручную": "custom",
   "Значение скорректировано до {v}": "Value adjusted to {v}",
   "сохранено {t}": "saved {t}",
   "Только замечания": "Issues only",

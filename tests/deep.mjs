@@ -1120,6 +1120,27 @@ section('7c. перевёрнутая M(n) и время моделирован�
   check(long.dur === 20, 'моделирование: время 20 с применяется', long.dur);
   check(long.samples > 50, 'моделирование: данные копятся', long.samples);
   check(long.xRange && long.xRange[1] > 1.5 && long.xRange[1] <= 20.5, 'моделирование: окно в пределах 20 с', long.xRange);
+  /* пресет времени с шагом 5 с и ручной ввод */
+  await page.selectOption('#simDurationPreset', '5');
+  await page.waitForTimeout(350);
+  const durPreset = await page.evaluate(() => ({
+    state: window.__mcDebug.state.sim.duration,
+    input: document.querySelector('#simDuration').value,
+    preset: document.querySelector('#simDurationPreset').value
+  }));
+  check(durPreset.state === 5 && durPreset.input === '5' && durPreset.preset === '5',
+    'моделирование: пресет времени 5 с применяется', durPreset);
+  await page.fill('#simDuration', '7');
+  await page.waitForTimeout(350);
+  const durCustom = await page.evaluate(() => ({
+    state: window.__mcDebug.state.sim.duration,
+    input: document.querySelector('#simDuration').value,
+    preset: document.querySelector('#simDurationPreset').value
+  }));
+  check(durCustom.state === 7 && durCustom.input === '7' && durCustom.preset === '',
+    'моделирование: ручной ввод времени ниже 20 с', durCustom);
+  await page.fill('#simDuration', '20');
+  await page.waitForTimeout(350);
   await page.click('#simReset');
   await page.waitForTimeout(300);
   await page.click('.tab-btn[data-tab="calc"]');

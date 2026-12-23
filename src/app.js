@@ -433,6 +433,7 @@
     $('#simUstart').value = state.sim.uStart;
     $('#simIlimit').value = state.sim.iLimit;
     $('#simDuration').value = state.sim.duration;
+    fillSimDurationPresets();
     $('#simOverlay').value = state.sim.overlay;
     $('#scMode').value = state.scMode || 'manual';
     updateScUI();
@@ -511,6 +512,25 @@
       $('#loadPower').textContent = nu(op.p2, 2, 'кВт');
       $('#loadSpeed').textContent = nu(op.n, 0, 'об/мин');
     }
+  }
+
+  function fillSimDurationPresets() {
+    const el = $('#simDurationPreset');
+    if (!el) return;
+    if (!el.options.length) {
+      const o = document.createElement('option');
+      o.value = '';
+      o.textContent = t('вручную');
+      el.appendChild(o);
+      for (let v = 5; v <= 120; v += 5) {
+        const op = document.createElement('option');
+        op.value = String(v);
+        op.textContent = v + ' ' + t('с');
+        el.appendChild(op);
+      }
+    }
+    const v = +state.sim.duration || 20;
+    el.value = (v >= 5 && v <= 120 && v % 5 === 0) ? String(v) : '';
   }
 
   function fillLoadPresets() {
@@ -2961,6 +2981,13 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     bindNum('simUstart', 'sim.uStart', 5, 95);
     bindNum('simIlimit', 'sim.iLimit', 1, 8);
     bindNum('simDuration', 'sim.duration', 2, 120);
+    $('#simDurationPreset').addEventListener('change', e => {
+      const v = +e.target.value;
+      if (!v) return;
+      state.sim.duration = v;
+      $('#simDuration').value = v;
+      schedule();
+    });
 
     // селекты
     $('#poles').addEventListener('change', e => { state.poles = +e.target.value; schedule(); });

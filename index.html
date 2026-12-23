@@ -1078,7 +1078,7 @@ tbody tr:hover td { background: rgba(var(--ink-rgb), 0.025); }
 .sim-settings { display: grid; grid-template-columns: 1fr; gap: 10px; padding: 12px 17px 4px; }
 .sim-group { padding: 10px 12px 4px; border: 1px solid var(--line-soft); border-radius: 9px; background: rgba(var(--ink-rgb), .015); }
 .sim-group-title { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted-2); margin-bottom: 8px; }
-.sim-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.sim-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
 .sim-settings .field { margin-bottom: 8px; min-width: 0; }
 @media (max-width: 1180px) { .sim-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 540px) { .sim-grid { grid-template-columns: 1fr; } }
@@ -2204,6 +2204,10 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
                 <div class="field">
                   <label for="simDuration">Время моделирования</label>
                   <div class="input-wrap"><input id="simDuration" type="number" min="2" max="120" step="1" value="20"><span class="unit">с</span></div>
+                </div>
+                <div class="field">
+                  <label for="simDurationPreset">Пресет времени</label>
+                  <select id="simDurationPreset"></select>
                 </div>
                 <div class="field">
                   <label>Скорость времени</label>
@@ -5299,6 +5303,7 @@ Object.assign(window.MC_EN, {
   "Время-токовая характеристика: автомат, пуск, кабель и вышестоящая защита": "Time-current characteristic: breaker, starting, cable and upstream protection",
   "Время-токовая характеристика: цепочка аппаратов, пуск и кабель": "Time-current characteristic: device chain, starting and cable",
   "Время, за которое перегрев достигает 63 % установившегося значения.": "Time for the temperature rise to reach 63 % of its steady-state value.",
+  "вручную": "custom",
   "Вручную": "Manual",
   "Все": "All",
   "все ок": "all OK",
@@ -5737,6 +5742,7 @@ Object.assign(window.MC_EN, {
   "Предел, А": "Limit, A",
   "Предохранитель": "Fuse",
   "Предохранитель aM": "Fuse aM",
+  "Пресет времени": "Time preset",
   "Пресет: {name}": "Preset: {name}",
   "Пресс / компрессор": "Press / compressor",
   "При снижении нагрузки КПД и cosφ падают.": "As the load falls, efficiency and cosφ fall.",
@@ -6975,6 +6981,7 @@ Object.assign(window.MC_EN, {
     $('#simUstart').value = state.sim.uStart;
     $('#simIlimit').value = state.sim.iLimit;
     $('#simDuration').value = state.sim.duration;
+    fillSimDurationPresets();
     $('#simOverlay').value = state.sim.overlay;
     $('#scMode').value = state.scMode || 'manual';
     updateScUI();
@@ -7053,6 +7060,25 @@ Object.assign(window.MC_EN, {
       $('#loadPower').textContent = nu(op.p2, 2, 'кВт');
       $('#loadSpeed').textContent = nu(op.n, 0, 'об/мин');
     }
+  }
+
+  function fillSimDurationPresets() {
+    const el = $('#simDurationPreset');
+    if (!el) return;
+    if (!el.options.length) {
+      const o = document.createElement('option');
+      o.value = '';
+      o.textContent = t('вручную');
+      el.appendChild(o);
+      for (let v = 5; v <= 120; v += 5) {
+        const op = document.createElement('option');
+        op.value = String(v);
+        op.textContent = v + ' ' + t('с');
+        el.appendChild(op);
+      }
+    }
+    const v = +state.sim.duration || 20;
+    el.value = (v >= 5 && v <= 120 && v % 5 === 0) ? String(v) : '';
   }
 
   function fillLoadPresets() {
@@ -9503,6 +9529,13 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     bindNum('simUstart', 'sim.uStart', 5, 95);
     bindNum('simIlimit', 'sim.iLimit', 1, 8);
     bindNum('simDuration', 'sim.duration', 2, 120);
+    $('#simDurationPreset').addEventListener('change', e => {
+      const v = +e.target.value;
+      if (!v) return;
+      state.sim.duration = v;
+      $('#simDuration').value = v;
+      schedule();
+    });
 
     // селекты
     $('#poles').addEventListener('change', e => { state.poles = +e.target.value; schedule(); });
