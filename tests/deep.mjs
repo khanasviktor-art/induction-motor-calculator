@@ -1141,6 +1141,15 @@ section('7c. перевёрнутая M(n) и время моделирован�
     'моделирование: ручной ввод времени ниже 20 с', durCustom);
   await page.fill('#simDuration', '20');
   await page.waitForTimeout(350);
+  /* анализ переходных процессов и сравнение способов */
+  const an1 = await page.textContent('#simAnalysisBody');
+  check(/разгон|не выходит|не завершён/.test(an1) && /пик/.test(an1), 'анализ переходных процессов: карточки и сводка', an1.slice(0, 120));
+  await page.selectOption('#simOverlay', 'vfd');
+  await page.waitForTimeout(500);
+  const an2 = await page.textContent('#simAnalysisBody');
+  check(/Сравнение/.test(an2) && /Частотный привод/.test(an2) && /Пиковый ток/.test(an2), 'анализ: сравнение способов пуска', an2.slice(0, 180));
+  await page.selectOption('#simOverlay', 'none');
+  await page.waitForTimeout(300);
   await page.click('#simReset');
   await page.waitForTimeout(300);
   await page.click('.tab-btn[data-tab="calc"]');

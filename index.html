@@ -1108,6 +1108,15 @@ tbody tr:hover td { background: rgba(var(--ink-rgb), 0.025); }
   display: inline-block; margin-top: 2px;
 }
 .sim-readout em { font-style: normal; font-size: 9.5px; color: var(--muted-2); margin-left: 3px; }
+.sim-analysis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sim-analysis-card { padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 9px; background: rgba(var(--ink-rgb), .015); }
+.sim-analysis-card h4 { margin: 0 0 7px; font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted-2); }
+.sa-row { display: flex; gap: 8px; align-items: baseline; font-size: 11.5px; line-height: 1.45; color: var(--text-soft); margin-bottom: 4px; }
+.sa-method { flex: none; min-width: 42px; font-family: var(--mono); font-size: 10px; color: var(--mint); }
+.sa-diff { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line-soft); font-size: 11px; color: var(--muted); }
+.sim-analysis-summary { margin-top: 10px; padding: 10px 12px; border: 1px solid rgba(var(--accent-rgb), .22); border-radius: 9px; background: var(--mint-dim); font-size: 11.5px; line-height: 1.55; color: var(--text-soft); }
+.sim-analysis-summary b { color: var(--text); }
+@media (max-width: 700px) { .sim-analysis-grid { grid-template-columns: 1fr; } }
 .sim-readout .sim-state {
   flex: 1.4 1 130px;
   display: flex; align-items: center; justify-content: flex-end;
@@ -2272,6 +2281,11 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
             <div class="chart-box"><canvas id="chartSimU"></canvas></div>
           </section>
         </div>
+
+        <section class="panel sim-analysis" id="simAnalysis">
+          <div class="panel-head"><h3>Анализ переходных процессов</h3><span class="panel-tag" id="simAnalysisTag">—</span></div>
+          <div class="panel-body" id="simAnalysisBody"></div>
+        </section>
 
         <section class="panel">
           <div class="panel-head"><h3>Сравнение способов пуска</h3><span class="panel-tag">при текущей нагрузке</span></div>
@@ -4550,6 +4564,17 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       cfg: cfg,
       peakI: 0,
       peakT: 0,
+      firstU: null,
+      firstI: null,
+      firstT: null,
+      firstF: null,
+      minU: Infinity,
+      maxI: 0,
+      maxT: 0,
+      tPeakI: 0,
+      tPeakT: 0,
+      maxF: 0,
+      minF: Infinity,
       fNow: 0,
       uNow: 0,
       sNow: 0,
@@ -4654,6 +4679,15 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
     }
 
     st.w = w;
+    const uPct = st.uNow * 100;
+    if (st.firstU == null) {
+      st.firstU = uPct; st.firstI = st.iNow; st.firstT = st.tNow; st.firstF = st.fNow;
+    }
+    if (uPct < st.minU) st.minU = uPct;
+    if (st.iNow > st.maxI) { st.maxI = st.iNow; st.tPeakI = st.t; }
+    if (st.tNow > st.maxT) { st.maxT = st.tNow; st.tPeakT = st.t; }
+    if (st.fNow > st.maxF) st.maxF = st.fNow;
+    if (st.fNow < st.minF) st.minF = st.fNow;
     const dTss = m.riseRated * Math.pow(st.iNow / m.i, 2) + (st.nNow < 1 ? 15 : 0);
     st.temp += (m.tempAmbient + dTss - st.temp) / (m.tauMin * 60) * dt;
     st.i2t += st.iNow * st.iNow * dt;
@@ -4717,6 +4751,20 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       peakT: st.peakT,
       nEnd: st.nNow,
       Iend: st.iNow,
+      firstU: st.firstU,
+      minU: isFinite(st.minU) ? st.minU : null,
+      firstI: st.firstI,
+      firstT: st.firstT,
+      firstF: st.firstF,
+      maxI: st.maxI,
+      maxT: st.maxT,
+      tPeakI: st.tPeakI,
+      tPeakT: st.tPeakT,
+      maxF: isFinite(st.maxF) ? st.maxF : null,
+      minF: isFinite(st.minF) ? st.minF : null,
+      uEnd: st.uNow * 100,
+      fEnd: st.fNow,
+      Tend: st.tNow,
       stalled: st.stalled && st.tStart == null,
       /* действующий ток пуска: sqrt(∫I²dt / tпуска) */
       ieq: tSt && tSt > 0 ? Math.sqrt(dose / tSt) : null,
@@ -4730,7 +4778,13 @@ html[data-tone="light"] .palette-pop { box-shadow: 0 16px 40px rgba(15, 25, 40, 
       const c = Object.assign({}, cfg, { method: mth, duration: 25 });
       if (mth === 'yd' || mth === 'autotr') c.tSwitch = cfg.tSwitch || 2;
       try { return runScenario(motor, c, 25); }
-      catch (e) { return { method: mth, tStart: null, peakI: 0, peakT: 0, nEnd: 0, Iend: 0, stalled: true }; }
+      catch (e) {
+        return {
+          method: mth, tStart: null, peakI: 0, peakT: 0, nEnd: 0, Iend: 0, stalled: true,
+          firstU: null, minU: null, firstI: null, firstT: null, firstF: null,
+          maxI: 0, maxT: 0, tPeakI: 0, tPeakT: 0, maxF: null, minF: null, uEnd: 0, fEnd: 0, Tend: 0
+        };
+      }
     });
   }
 
@@ -5045,6 +5099,18 @@ Object.assign(window.MC_EN, {
   "«Графики» — характеристики, «Пуск» — переходные процессы, «Кабель и защита» — подробные таблицы, «Справочник» — формулы и база АИР.": "\"Charts\" — characteristics, \"Start\" — transients, \"Cable and protection\" — detailed tables, \"Reference\" — formulas and the AIR database.",
   "{a}→{b} (отсечка {r}×, тепло {t}×)": "{a}→{b} (trip {r}×, thermal {t}×)",
   "{a}→{b} отсечка {r}×, тепло {t}×": "{a}→{b} trip {r}×, thermal {t}×",
+  "{b} быстрее на {d} с": "{b} is faster by {d} s",
+  "{b} медленнее на {d} с": "{b} is slower by {d} s",
+  "{b} разгоняется {dir} на {d} с ({tb} с против {ta} с).": "{b} runs up {dir} by {d} s ({tb} s vs {ta} s).",
+  "{b}: напряжение проседает меньше — {u} % против {v} %": "{b}: voltage dips less — {u} % vs {v} %",
+  "{b}: напряжение проседает сильнее — {u} % против {v} %": "{b}: voltage dips deeper — {u} % vs {v} %",
+  "{b}: пиковый момент выше в {k} раза": "{b}: peak torque is {k}× higher",
+  "{b}: пиковый момент ниже в {k} раза": "{b}: peak torque is {k}× lower",
+  "{b}: пиковый ток выше в {k} раза": "{b}: peak current is {k}× higher",
+  "{b}: пиковый ток ниже в {k} раза": "{b}: peak current is {k}× lower",
+  "{m} не выходит на скорость — сравнение по времени разгона недоступно.": "{m} fails to reach speed — run-up time comparison is unavailable.",
+  "{m}: не выходит на скорость": "{m}: fails to reach speed",
+  "{m}: разгон {t} с, пиковый ток {i} А, пиковый момент {mq} Н·м.": "{m}: run-up {t} s, peak current {i} A, peak torque {mq} N·m.",
   "{n} пусков/час: эквивалентный ток {ieq} А держится почти постоянно, автомат отключится по теплу за {t} с. Нужен аппарат с тепловой регулировкой или пауза между пусками.": "{n} starts/h: the equivalent current {ieq} A is nearly continuous, so the breaker trips on heat in {t} s. Use a device with a thermal adjustment or allow pauses between starts.",
   "{n} пусков/час: эквивалентный ток {ieq} А ниже тепловой границы — тепловая память автомата не приведёт к отключению.": "{n} starts/h: the equivalent current {ieq} A is below the thermal boundary — the breaker's thermal memory will not trip it.",
   "{p} кВт · {n} об/мин · КПД {eff}% · cosφ {cos} · Iп/Iн {kst}{typ}": "{p} kW · {n} rpm · efficiency {eff}% · cosφ {cos} · Ist/Iₙ {kst}{typ}",
@@ -5259,6 +5325,7 @@ Object.assign(window.MC_EN, {
   "АИР90L4": "AIR90L4",
   "АИР90L6": "AIR90L6",
   "Алюминий": "Aluminium",
+  "Анализ переходных процессов": "Transient analysis",
   "Аппарат": "Device",
   "Аппарат {n}": "Device {n}",
   "Аппарат {n}: {b} {s} {i} А": "Device {n}: {b} {s} {i} A",
@@ -5280,6 +5347,7 @@ Object.assign(window.MC_EN, {
   "База двигателей АИР": "AIR motor database",
   "Бренд автомата": "Breaker brand",
   "Бренд автомата: IEK, CHINT или ABB. Серия выбирается из выбранного бренда; при нехватке номинала автомат автоматически переключается на MCCB.": "Breaker brand: IEK, CHINT or ABB. The series is selected from the chosen brand; if the rating is insufficient, the breaker automatically switches to MCCB.",
+  "быстрее": "faster",
   "В": "V",
   "В земле": "In ground",
   "В лотке / пучке": "In tray / bundle",
@@ -5297,6 +5365,7 @@ Object.assign(window.MC_EN, {
   "Время моделирования": "Simulation time",
   "Время переключения": "Changeover time",
   "Время разгона": "Run-up time",
+  "время разгона практически одинаково": "run-up time is almost the same",
   "Время разгона, с": "Run-up time, s",
   "Время срабатывания tср": "Breaker trip time ttr",
   "Время-токовая характеристика": "Time-current characteristic",
@@ -5325,6 +5394,7 @@ Object.assign(window.MC_EN, {
   "Выбрать {t}": "Select {t}",
   "Вывод": "Conclusion",
   "выполняется": "passes",
+  "выше": "higher",
   "Вышестоящий": "Upstream",
   "Вышестоящий, А": "Upstream, A",
   "Горячие клавиши": "Hotkeys",
@@ -5497,11 +5567,13 @@ Object.assign(window.MC_EN, {
   "Материал": "Material",
   "Материал жил": "Core material",
   "Материал жил: медь или алюминий. Алюминий имеет меньше допустимый ток и большее сопротивление.": "Core material: copper or aluminium. Aluminium has a lower ampacity and a higher resistance.",
+  "медленнее": "slower",
   "Медь": "Copper",
   "Механическая характеристика": "Torque–speed characteristic",
   "Механическая характеристика M(n)": "Torque–speed characteristic M(n)",
   "Механическая характеристика: момент двигателя и момент нагрузки от скорости": "Mechanical characteristic: motor torque and load torque versus speed",
   "мин": "min",
+  "минимальное напряжение практически одинаково": "minimum voltage is almost the same",
   "мм": "mm",
   "мм²": "mm²",
   "мм²  {m}": "mm²  {m}",
@@ -5561,6 +5633,7 @@ Object.assign(window.MC_EN, {
   "Начальный нагрев в % от (предел − температура среды). 70 % — типичный горячий старт; 0 — холодный.": "Initial heating in % of (limit − ambient temperature). 70 % is a typical hot start; 0 is a cold start.",
   "не выходит на скорость": "fails to reach speed",
   "не достигается": "not reached",
+  "не завершён за {d} с": "not completed in {d} s",
   "не задан": "not set",
   "не задана": "not set",
   "не обеспечена": "not ensured",
@@ -5579,7 +5652,9 @@ Object.assign(window.MC_EN, {
   "Несимметрия фаз питающей сети, %. Нагрев обмотки растёт примерно как 1 + 2·u²/100; при >2 % требуется проверка/снижение нагрузки.": "Supply phase unbalance, %. Winding heating rises approximately as 1 + 2·u²/100; above 2 % a check or load reduction is required.",
   "нет": "no",
   "нет данных": "no data",
+  "Нет данных для анализа": "No data for analysis",
   "нет данных пуска": "no start data",
+  "ниже": "lower",
   "Ничего": "None",
   "Ном. U двигателя": "Motor rated U",
   "Номинал автомата": "Breaker rating",
@@ -5604,6 +5679,7 @@ Object.assign(window.MC_EN, {
   "Обучение": "Guided tour",
   "Объект / проект": "Site / project",
   "Ограничение I": "Current limit",
+  "один из способов не завершил разгон": "one of the methods did not complete run-up",
   "Однофазные двигатели считаются по тем же уравнениям момента и скорости, но ток определяется как I = P₁/(U·cosφ), кабель — двухжильный (2 нагруженные жилы), автомат — 1P. Типовые КПД, cosφ и пусковые токи зависят от типа: конденсаторный, с расщеплённой фазой или PSC — для них используются отдельные справочные кривые. Каталожная база АИР — трёхфазная. Подбор пускового/рабочего конденсатора программа не выполняет: его ёмкость и напряжение выбираются по паспорту двигателя.": "Single-phase motors are calculated with the same torque and speed equations, but the current is defined as I = P₁/(U·cosφ), the cable has two loaded cores, and the breaker is 1P. Typical efficiency, cosφ and starting currents depend on the type: capacitor-start, split-phase or PSC — separate reference curves are used for them. The AIR catalogue database is three-phase. The program does not select the starting/run capacitor: its capacitance and voltage are chosen from the motor nameplate.",
   "Однофазные двигатели тоже имеют 2/4/6/8 полюсов; синхронная скорость n₁ = 120·f/p.": "Single-phase motors also have 2/4/6/8 poles; synchronous speed n₁ = 120·f/p.",
   "Однофазный ({t})": "Single-phase ({t})",
@@ -5694,9 +5770,15 @@ Object.assign(window.MC_EN, {
   "Переходный процесс: электромагнитный момент от времени": "Transient: electromagnetic torque versus time",
   "Печать / PDF": "Print / PDF",
   "Печать или сохранение в PDF": "Print or save as PDF",
+  "пик {i} А ({k}×Iн) · действующий {ieq} А": "peak {i} A ({k}×Iₙ) · rms {ieq} A",
+  "пик {tq} Н·м ({k}×Mн) · в конце {te} Н·м": "peak {tq} N·m ({k}×Mₙ) · final {te} N·m",
   "Пик пуска {i} А": "Starting peak {i} A",
   "Пик пуска Iп": "Starting peak Ist",
+  "Пиковый момент {b} {dir} в {k} раза ({mb} Н·м против {ma} Н·м).": "Peak torque of {b} is {k}× {dir} ({mb} N·m vs {ma} N·m).",
+  "пиковый момент практически одинаков": "peak torque is almost the same",
   "Пиковый момент, Н·м": "Peak torque, N·m",
+  "Пиковый ток {b} {dir} в {k} раза ({ib} А против {ia} А).": "Peak current of {b} is {k}× {dir} ({ib} A vs {ia} A).",
+  "пиковый ток практически одинаков": "peak current is almost the same",
   "Пиковый ток пуска (с линией)": "Starting peak current (line included)",
   "Пиковый ток, А": "Peak current, A",
   "Питание": "Supply",
@@ -5742,6 +5824,7 @@ Object.assign(window.MC_EN, {
   "Предел, А": "Limit, A",
   "Предохранитель": "Fuse",
   "Предохранитель aM": "Fuse aM",
+  "предрасчёт": "precalculation",
   "Пресет времени": "Time preset",
   "Пресет: {name}": "Preset: {name}",
   "Пресс / компрессор": "Press / compressor",
@@ -5816,6 +5899,7 @@ Object.assign(window.MC_EN, {
   "Рабочая точка устойчива: запас по моменту 156 % от Mн.": "Operating point is stable: torque margin 156 % of Mₙ.",
   "разгон": "run-up",
   "Разгон": "Run-up",
+  "разгон до 95 % nн: {t} с · {n} об/мин": "run-up to 95 % nₙ: {t} s · {n} rpm",
   "Разгрузка на пуске": "Starting unloading",
   "Разгрузка на пуске: на сколько процентов снижается момент нагрузки, пока двигатель не достигнет скорости снятия. 0 — без разгрузки; для компрессора, дробилки, пресса 50…90 %.": "Starting unloading: by how many percent the load torque is reduced until the motor reaches the speed at which the unloading is removed. 0 — no unloading; for a compressor, crusher or press 50…90 %.",
   "Разделы": "Sections",
@@ -5825,10 +5909,12 @@ Object.assign(window.MC_EN, {
   "расчёт · защита · кабель · переходные процессы": "calculation · protection · cable · transients",
   "Расчёт мощности, тока, момента, кабеля и защиты асинхронного двигателя. Графики характеристик и переходные процессы пуска.": "Calculation of power, current, torque, cable and protection for an induction motor. Performance charts and starting transients.",
   "Расчёт носит справочный характер. Каталожные данные — серия АИР; для ответственных приводов проверьте параметры по паспортам и проектной документации. Сформировано в «Асинхронный двигатель — инженерный расчёт» · v0.7.7.": "The calculation is for reference only. Catalogue data are for the AIR series; for critical drives verify the parameters against the nameplates and the design documentation. Generated in \"Induction motor — engineering calculation\" · v0.7.7.",
+  "Расчёт переходных процессов…": "Calculating transients…",
   "Расчёт по мощности": "Calculation by power",
   "Расчёт по мощности · однофазный, конденсаторный (типовые данные)": "Calculation by power · single-phase, capacitor type (typical data)",
   "расчёт по сети": "calculated from supply",
   "расчёт пуска…": "calculating start…",
+  "расчёт…": "calculating…",
   "Расчётные величины": "Calculated values",
   "Расчётный ток пуска": "Design starting current",
   "Реактивная мощность Q": "Reactive power Q",
@@ -5932,6 +6018,8 @@ Object.assign(window.MC_EN, {
   "Способ пуска для моделирования. Синхронизирован с основным способом пуска в параметрах.": "Starting method for the simulation. Synchronised with the main starting method in the settings.",
   "Способ пуска. Определяет расчётный пусковой ток для защиты, просадку напряжения и моделирование переходного процесса.": "Starting method. Determines the design starting current for protection, the starting voltage dip and the transient simulation.",
   "Справочник": "Reference",
+  "сравнение": "comparison",
+  "Сравнение {a} и {b}": "Comparison of {a} and {b}",
   "Сравнение вариантов": "Variant comparison",
   "Сравнение пусков": "Starting comparison",
   "Сравнение способов пуска": "Comparison of starting methods",
@@ -6068,6 +6156,8 @@ Object.assign(window.MC_EN, {
   "Cu, А": "Cu, A",
   "Esc — закрыть меню/подсказку": "Esc — close menu/tip",
   "F · предел 155": "F · limit 155",
+  "f {a}…{b} Гц": "f {a}…{b} Hz",
+  "f {f} Гц": "f {f} Hz",
   "f, Гц": "f, Hz",
   "f₁, Гц": "f₁, Hz",
   "f₂ = s·f₁ — частота ЭДС в роторе.": "f₂ = s·f₁ — rotor EMF frequency.",
@@ -6148,6 +6238,8 @@ Object.assign(window.MC_EN, {
   "t, с": "t, s",
   "tср {tr} с": "ttr {tr} s",
   "U двигателя": "Motor voltage",
+  "U мин {u} %": "U min {u} %",
+  "U нач {u} %": "U start {u} %",
   "U, %": "U, %",
   "U, В": "U, V",
   "uк": "uk",
@@ -8133,6 +8225,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     updateSideStatuses(rep);
     renderScHint(rep);
     renderCharts(rep);
+    renderSimAnalysis(rep);
     if (state.tab === 'cable') renderCableTab(rep);
     renderVariants();
     updateLoadbar();
@@ -9071,6 +9164,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     if (topKey === lastCompareKey && compareData) {
       renderCompare();
       renderThermal(lastRep);
+      renderSimAnalysis(lastRep);
       if (document.querySelector('[data-panel="calc"]').classList.contains('active') || document.querySelector('[data-panel="start"]').classList.contains('active')) renderStartPanel(lastRep);
       return;
     }
@@ -9081,6 +9175,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         if (key === lastCompareKey && compareData) {
           renderCompare();
           renderThermal(lastRep);
+          renderSimAnalysis(lastRep);
           if (document.querySelector('[data-panel="calc"]').classList.contains('active') || document.querySelector('[data-panel="start"]').classList.contains('active')) renderStartPanel(lastRep);
           return;
         }
@@ -9091,6 +9186,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         renderVerdict(lastRep);
         renderWarnings(lastRep);
         renderThermal(lastRep);
+        renderSimAnalysis(lastRep);
         if (document.querySelector('[data-panel="cable"]').classList.contains('active')) {
           drawVTC(lastRep);
           renderCableTab(lastRep);
@@ -9327,6 +9423,147 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     if (gPts.length) uSeries.push({ name: gName + ': U', color: C.overlay, dash: [6, 4], width: 1.8, data: gPts.map(p => [p.t, p.U]) });
     charts.simU.setData(uSeries);
     charts.simU.setOptions({ xRange: xr });
+  }
+
+  /* ---------- анализ переходных процессов ---------- */
+  function renderSimAnalysis(rep) {
+    const body = $('#simAnalysisBody'), tag = $('#simAnalysisTag');
+    if (!body) return;
+    if (!rep || !compareData) {
+      body.innerHTML = '<div class="hint">' + t('Расчёт переходных процессов…') + '</div>';
+      if (tag) { tag.textContent = t('расчёт…'); tag.className = 'panel-tag warn'; }
+      return;
+    }
+    const cur = compareData.find(x => x.method === state.startMethod);
+    const ov = state.sim.overlay !== 'none' ? compareData.find(x => x.method === state.sim.overlay) : null;
+    if (!cur) {
+      body.innerHTML = '<div class="hint">' + t('Нет данных для анализа') + '</div>';
+      if (tag) { tag.textContent = '—'; tag.className = 'panel-tag'; }
+      return;
+    }
+    const m = rep.motor;
+    const name = x => t(methodLabel(x.method));
+    const line = (x, text) => `<div class="sa-row"><span class="sa-method">${esc(name(x))}</span><span>${text}</span></div>`;
+    const diff = text => `<div class="sa-diff">${text}</div>`;
+    const speedText = x => {
+      if (x.stalled) return t('не выходит на скорость');
+      if (x.tStart == null) return tf('не завершён за {d} с', { d: nf(x.duration, 0) });
+      return tf('разгон до 95 % nн: {t} с · {n} об/мин', { t: nf(x.tStart, 2), n: nf(x.nEnd, 0) });
+    };
+    const currentText = x => tf('пик {i} А ({k}×Iн) · действующий {ieq} А', {
+      i: nf(x.peakI, 0), k: nf(x.peakI / m.i, 1), ieq: x.ieq != null ? nf(x.ieq, 0) : '—'
+    });
+    const torqueText = x => tf('пик {tq} Н·м ({k}×Mн) · в конце {te} Н·м', {
+      tq: nf(x.peakT, 0), k: nf(x.peakT / m.mn, 1), te: nf(x.Tend || 0, 0)
+    });
+    const voltText = x => {
+      const parts = [];
+      if (x.minU != null) parts.push(tf('U мин {u} %', { u: nf(x.minU, 0) }));
+      if (x.firstU != null) parts.push(tf('U нач {u} %', { u: nf(x.firstU, 0) }));
+      if (x.maxF != null && x.minF != null && Math.abs(x.maxF - x.minF) > 0.5) {
+        parts.push(tf('f {a}…{b} Гц', { a: nf(x.minF, 1), b: nf(x.maxF, 1) }));
+      } else {
+        parts.push(tf('f {f} Гц', { f: nf(x.fEnd || m.f, 1) }));
+      }
+      return parts.join(' · ');
+    };
+    const speedDiff = () => {
+      if (!ov) return '';
+      if (cur.stalled || ov.stalled) {
+        const bad = [cur, ov].filter(x => x.stalled).map(name).join(', ');
+        return tf('{m}: не выходит на скорость', { m: bad });
+      }
+      if (cur.tStart == null || ov.tStart == null) return t('один из способов не завершил разгон');
+      const d = ov.tStart - cur.tStart;
+      if (Math.abs(d) < 0.05) return t('время разгона практически одинаково');
+      return d > 0
+        ? tf('{b} медленнее на {d} с', { b: name(ov), d: nf(d, 2) })
+        : tf('{b} быстрее на {d} с', { b: name(ov), d: nf(-d, 2) });
+    };
+    const currentDiff = () => {
+      if (!ov || !(cur.peakI > 0) || !(ov.peakI > 0)) return '';
+      const r = ov.peakI / cur.peakI;
+      if (r < 0.95) return tf('{b}: пиковый ток ниже в {k} раза', { b: name(ov), k: nf(1 / r, 1) });
+      if (r > 1.05) return tf('{b}: пиковый ток выше в {k} раза', { b: name(ov), k: nf(r, 1) });
+      return t('пиковый ток практически одинаков');
+    };
+    const torqueDiff = () => {
+      if (!ov || !(cur.peakT > 0) || !(ov.peakT > 0)) return '';
+      const r = ov.peakT / cur.peakT;
+      if (r < 0.95) return tf('{b}: пиковый момент ниже в {k} раза', { b: name(ov), k: nf(1 / r, 1) });
+      if (r > 1.05) return tf('{b}: пиковый момент выше в {k} раза', { b: name(ov), k: nf(r, 1) });
+      return t('пиковый момент практически одинаков');
+    };
+    const voltDiff = () => {
+      if (!ov || cur.minU == null || ov.minU == null) return '';
+      const d = ov.minU - cur.minU;
+      if (Math.abs(d) < 1) return t('минимальное напряжение практически одинаково');
+      return d < 0
+        ? tf('{b}: напряжение проседает сильнее — {u} % против {v} %', { b: name(ov), u: nf(ov.minU, 0), v: nf(cur.minU, 0) })
+        : tf('{b}: напряжение проседает меньше — {u} % против {v} %', { b: name(ov), u: nf(ov.minU, 0), v: nf(cur.minU, 0) });
+    };
+    const card = (title, textFn, diffFn) => `<div class="sim-analysis-card">
+      <h4>${title}</h4>
+      ${line(cur, textFn(cur))}
+      ${ov ? line(ov, textFn(ov)) : ''}
+      ${ov && diffFn ? diff(diffFn()) : ''}
+    </div>`;
+    const cards = [
+      card(t('Скорость n(t)'), speedText, speedDiff),
+      card(t('Ток I(t)'), currentText, currentDiff),
+      card(t('Момент M(t)'), torqueText, torqueDiff),
+      card(t('Напряжение и частота'), voltText, voltDiff)
+    ].join('');
+    let summary = '';
+    if (ov) {
+      const parts = [];
+      if (cur.stalled || ov.stalled) {
+        const bad = [cur, ov].filter(x => x.stalled).map(name).join(', ');
+        parts.push(tf('{m} не выходит на скорость — сравнение по времени разгона недоступно.', { m: bad }));
+      } else if (cur.tStart != null && ov.tStart != null) {
+        const d = ov.tStart - cur.tStart;
+        if (Math.abs(d) < 0.05) parts.push(t('время разгона практически одинаково'));
+        else {
+          const dir = d > 0 ? t('медленнее') : t('быстрее');
+          parts.push(tf('{b} разгоняется {dir} на {d} с ({tb} с против {ta} с).', {
+            b: name(ov), dir: dir, d: nf(Math.abs(d), 2), tb: nf(ov.tStart, 2), ta: nf(cur.tStart, 2)
+          }));
+        }
+      }
+      if (cur.peakI > 0 && ov.peakI > 0) {
+        const r = ov.peakI / cur.peakI;
+        if (r < 0.95 || r > 1.05) {
+          const dir = r < 1 ? t('ниже') : t('выше');
+          const k = r < 1 ? 1 / r : r;
+          parts.push(tf('Пиковый ток {b} {dir} в {k} раза ({ib} А против {ia} А).', {
+            b: name(ov), dir: dir, k: nf(k, 1), ib: nf(ov.peakI, 0), ia: nf(cur.peakI, 0)
+          }));
+        } else parts.push(t('пиковый ток практически одинаков'));
+      }
+      if (cur.peakT > 0 && ov.peakT > 0) {
+        const r = ov.peakT / cur.peakT;
+        if (r < 0.95 || r > 1.05) {
+          const dir = r < 1 ? t('ниже') : t('выше');
+          const k = r < 1 ? 1 / r : r;
+          parts.push(tf('Пиковый момент {b} {dir} в {k} раза ({mb} Н·м против {ma} Н·м).', {
+            b: name(ov), dir: dir, k: nf(k, 1), mb: nf(ov.peakT, 0), ma: nf(cur.peakT, 0)
+          }));
+        } else parts.push(t('пиковый момент практически одинаков'));
+      }
+      summary = `<div class="sim-analysis-summary"><b>${tf('Сравнение {a} и {b}', { a: name(cur), b: name(ov) })}:</b> ${parts.join(' ')}</div>`;
+    } else {
+      summary = `<div class="sim-analysis-summary"><b>${esc(name(cur))}:</b> ${tf('{m}: разгон {t} с, пиковый ток {i} А, пиковый момент {mq} Н·м.', {
+        m: name(cur),
+        t: cur.tStart != null ? nf(cur.tStart, 2) : '—',
+        i: nf(cur.peakI, 0), mq: nf(cur.peakT, 0)
+      })}</div>`;
+    }
+    body.innerHTML = `<div class="sim-analysis-grid">${cards}</div>${summary}`;
+    if (tag) {
+      tag.textContent = ov ? t('сравнение') : t('предрасчёт');
+      tag.className = 'panel-tag ' + (ov ? 'ok' : '');
+    }
+    if (I18N.isEn()) I18N.translateDom(body);
   }
 
   /* ---------- табы ---------- */
@@ -9573,7 +9810,10 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       saveState();
       resetSim(false);
       updateOverlayNote();
-      if (state.tab === 'start' && lastRep) drawSimCharts();
+      if (state.tab === 'start' && lastRep) {
+        drawSimCharts();
+        renderSimAnalysis(lastRep);
+      }
     });
 
     // нагрузка

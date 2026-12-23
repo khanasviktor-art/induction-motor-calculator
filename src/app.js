@@ -1585,6 +1585,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     updateSideStatuses(rep);
     renderScHint(rep);
     renderCharts(rep);
+    renderSimAnalysis(rep);
     if (state.tab === 'cable') renderCableTab(rep);
     renderVariants();
     updateLoadbar();
@@ -2523,6 +2524,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     if (topKey === lastCompareKey && compareData) {
       renderCompare();
       renderThermal(lastRep);
+      renderSimAnalysis(lastRep);
       if (document.querySelector('[data-panel="calc"]').classList.contains('active') || document.querySelector('[data-panel="start"]').classList.contains('active')) renderStartPanel(lastRep);
       return;
     }
@@ -2533,6 +2535,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         if (key === lastCompareKey && compareData) {
           renderCompare();
           renderThermal(lastRep);
+          renderSimAnalysis(lastRep);
           if (document.querySelector('[data-panel="calc"]').classList.contains('active') || document.querySelector('[data-panel="start"]').classList.contains('active')) renderStartPanel(lastRep);
           return;
         }
@@ -2543,6 +2546,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         renderVerdict(lastRep);
         renderWarnings(lastRep);
         renderThermal(lastRep);
+        renderSimAnalysis(lastRep);
         if (document.querySelector('[data-panel="cable"]').classList.contains('active')) {
           drawVTC(lastRep);
           renderCableTab(lastRep);
@@ -2779,6 +2783,147 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     if (gPts.length) uSeries.push({ name: gName + ': U', color: C.overlay, dash: [6, 4], width: 1.8, data: gPts.map(p => [p.t, p.U]) });
     charts.simU.setData(uSeries);
     charts.simU.setOptions({ xRange: xr });
+  }
+
+  /* ---------- анализ переходных процессов ---------- */
+  function renderSimAnalysis(rep) {
+    const body = $('#simAnalysisBody'), tag = $('#simAnalysisTag');
+    if (!body) return;
+    if (!rep || !compareData) {
+      body.innerHTML = '<div class="hint">' + t('Расчёт переходных процессов…') + '</div>';
+      if (tag) { tag.textContent = t('расчёт…'); tag.className = 'panel-tag warn'; }
+      return;
+    }
+    const cur = compareData.find(x => x.method === state.startMethod);
+    const ov = state.sim.overlay !== 'none' ? compareData.find(x => x.method === state.sim.overlay) : null;
+    if (!cur) {
+      body.innerHTML = '<div class="hint">' + t('Нет данных для анализа') + '</div>';
+      if (tag) { tag.textContent = '—'; tag.className = 'panel-tag'; }
+      return;
+    }
+    const m = rep.motor;
+    const name = x => t(methodLabel(x.method));
+    const line = (x, text) => `<div class="sa-row"><span class="sa-method">${esc(name(x))}</span><span>${text}</span></div>`;
+    const diff = text => `<div class="sa-diff">${text}</div>`;
+    const speedText = x => {
+      if (x.stalled) return t('не выходит на скорость');
+      if (x.tStart == null) return tf('не завершён за {d} с', { d: nf(x.duration, 0) });
+      return tf('разгон до 95 % nн: {t} с · {n} об/мин', { t: nf(x.tStart, 2), n: nf(x.nEnd, 0) });
+    };
+    const currentText = x => tf('пик {i} А ({k}×Iн) · действующий {ieq} А', {
+      i: nf(x.peakI, 0), k: nf(x.peakI / m.i, 1), ieq: x.ieq != null ? nf(x.ieq, 0) : '—'
+    });
+    const torqueText = x => tf('пик {tq} Н·м ({k}×Mн) · в конце {te} Н·м', {
+      tq: nf(x.peakT, 0), k: nf(x.peakT / m.mn, 1), te: nf(x.Tend || 0, 0)
+    });
+    const voltText = x => {
+      const parts = [];
+      if (x.minU != null) parts.push(tf('U мин {u} %', { u: nf(x.minU, 0) }));
+      if (x.firstU != null) parts.push(tf('U нач {u} %', { u: nf(x.firstU, 0) }));
+      if (x.maxF != null && x.minF != null && Math.abs(x.maxF - x.minF) > 0.5) {
+        parts.push(tf('f {a}…{b} Гц', { a: nf(x.minF, 1), b: nf(x.maxF, 1) }));
+      } else {
+        parts.push(tf('f {f} Гц', { f: nf(x.fEnd || m.f, 1) }));
+      }
+      return parts.join(' · ');
+    };
+    const speedDiff = () => {
+      if (!ov) return '';
+      if (cur.stalled || ov.stalled) {
+        const bad = [cur, ov].filter(x => x.stalled).map(name).join(', ');
+        return tf('{m}: не выходит на скорость', { m: bad });
+      }
+      if (cur.tStart == null || ov.tStart == null) return t('один из способов не завершил разгон');
+      const d = ov.tStart - cur.tStart;
+      if (Math.abs(d) < 0.05) return t('время разгона практически одинаково');
+      return d > 0
+        ? tf('{b} медленнее на {d} с', { b: name(ov), d: nf(d, 2) })
+        : tf('{b} быстрее на {d} с', { b: name(ov), d: nf(-d, 2) });
+    };
+    const currentDiff = () => {
+      if (!ov || !(cur.peakI > 0) || !(ov.peakI > 0)) return '';
+      const r = ov.peakI / cur.peakI;
+      if (r < 0.95) return tf('{b}: пиковый ток ниже в {k} раза', { b: name(ov), k: nf(1 / r, 1) });
+      if (r > 1.05) return tf('{b}: пиковый ток выше в {k} раза', { b: name(ov), k: nf(r, 1) });
+      return t('пиковый ток практически одинаков');
+    };
+    const torqueDiff = () => {
+      if (!ov || !(cur.peakT > 0) || !(ov.peakT > 0)) return '';
+      const r = ov.peakT / cur.peakT;
+      if (r < 0.95) return tf('{b}: пиковый момент ниже в {k} раза', { b: name(ov), k: nf(1 / r, 1) });
+      if (r > 1.05) return tf('{b}: пиковый момент выше в {k} раза', { b: name(ov), k: nf(r, 1) });
+      return t('пиковый момент практически одинаков');
+    };
+    const voltDiff = () => {
+      if (!ov || cur.minU == null || ov.minU == null) return '';
+      const d = ov.minU - cur.minU;
+      if (Math.abs(d) < 1) return t('минимальное напряжение практически одинаково');
+      return d < 0
+        ? tf('{b}: напряжение проседает сильнее — {u} % против {v} %', { b: name(ov), u: nf(ov.minU, 0), v: nf(cur.minU, 0) })
+        : tf('{b}: напряжение проседает меньше — {u} % против {v} %', { b: name(ov), u: nf(ov.minU, 0), v: nf(cur.minU, 0) });
+    };
+    const card = (title, textFn, diffFn) => `<div class="sim-analysis-card">
+      <h4>${title}</h4>
+      ${line(cur, textFn(cur))}
+      ${ov ? line(ov, textFn(ov)) : ''}
+      ${ov && diffFn ? diff(diffFn()) : ''}
+    </div>`;
+    const cards = [
+      card(t('Скорость n(t)'), speedText, speedDiff),
+      card(t('Ток I(t)'), currentText, currentDiff),
+      card(t('Момент M(t)'), torqueText, torqueDiff),
+      card(t('Напряжение и частота'), voltText, voltDiff)
+    ].join('');
+    let summary = '';
+    if (ov) {
+      const parts = [];
+      if (cur.stalled || ov.stalled) {
+        const bad = [cur, ov].filter(x => x.stalled).map(name).join(', ');
+        parts.push(tf('{m} не выходит на скорость — сравнение по времени разгона недоступно.', { m: bad }));
+      } else if (cur.tStart != null && ov.tStart != null) {
+        const d = ov.tStart - cur.tStart;
+        if (Math.abs(d) < 0.05) parts.push(t('время разгона практически одинаково'));
+        else {
+          const dir = d > 0 ? t('медленнее') : t('быстрее');
+          parts.push(tf('{b} разгоняется {dir} на {d} с ({tb} с против {ta} с).', {
+            b: name(ov), dir: dir, d: nf(Math.abs(d), 2), tb: nf(ov.tStart, 2), ta: nf(cur.tStart, 2)
+          }));
+        }
+      }
+      if (cur.peakI > 0 && ov.peakI > 0) {
+        const r = ov.peakI / cur.peakI;
+        if (r < 0.95 || r > 1.05) {
+          const dir = r < 1 ? t('ниже') : t('выше');
+          const k = r < 1 ? 1 / r : r;
+          parts.push(tf('Пиковый ток {b} {dir} в {k} раза ({ib} А против {ia} А).', {
+            b: name(ov), dir: dir, k: nf(k, 1), ib: nf(ov.peakI, 0), ia: nf(cur.peakI, 0)
+          }));
+        } else parts.push(t('пиковый ток практически одинаков'));
+      }
+      if (cur.peakT > 0 && ov.peakT > 0) {
+        const r = ov.peakT / cur.peakT;
+        if (r < 0.95 || r > 1.05) {
+          const dir = r < 1 ? t('ниже') : t('выше');
+          const k = r < 1 ? 1 / r : r;
+          parts.push(tf('Пиковый момент {b} {dir} в {k} раза ({mb} Н·м против {ma} Н·м).', {
+            b: name(ov), dir: dir, k: nf(k, 1), mb: nf(ov.peakT, 0), ma: nf(cur.peakT, 0)
+          }));
+        } else parts.push(t('пиковый момент практически одинаков'));
+      }
+      summary = `<div class="sim-analysis-summary"><b>${tf('Сравнение {a} и {b}', { a: name(cur), b: name(ov) })}:</b> ${parts.join(' ')}</div>`;
+    } else {
+      summary = `<div class="sim-analysis-summary"><b>${esc(name(cur))}:</b> ${tf('{m}: разгон {t} с, пиковый ток {i} А, пиковый момент {mq} Н·м.', {
+        m: name(cur),
+        t: cur.tStart != null ? nf(cur.tStart, 2) : '—',
+        i: nf(cur.peakI, 0), mq: nf(cur.peakT, 0)
+      })}</div>`;
+    }
+    body.innerHTML = `<div class="sim-analysis-grid">${cards}</div>${summary}`;
+    if (tag) {
+      tag.textContent = ov ? t('сравнение') : t('предрасчёт');
+      tag.className = 'panel-tag ' + (ov ? 'ok' : '');
+    }
+    if (I18N.isEn()) I18N.translateDom(body);
   }
 
   /* ---------- табы ---------- */
@@ -3025,7 +3170,10 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       saveState();
       resetSim(false);
       updateOverlayNote();
-      if (state.tab === 'start' && lastRep) drawSimCharts();
+      if (state.tab === 'start' && lastRep) {
+        drawSimCharts();
+        renderSimAnalysis(lastRep);
+      }
     });
 
     // нагрузка

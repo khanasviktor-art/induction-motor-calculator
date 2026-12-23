@@ -38,7 +38,7 @@ For engineers and electricians who need a quick check of a motor and its feeder:
 
 **Charts and starting**
 - Mechanical characteristic as torque vs speed (torque horizontal), I/U, n/s/f₂, η/cosφ, powers.
-- Four transient charts n(t), I(t), M(t), U(t)/f(t) with zoom and overlay of a second starting method.
+- Four transient charts n(t), I(t), M(t), U(t)/f(t) with zoom and overlay of a second starting method; a brief transient analysis and comparative summary of the selected methods.
 - **Simulation time** 2…120 s: the run stops by itself, samples are kept for the whole interval.
 - Wheel zoom, pan, double-click reset, PNG of every chart and a selectable chart set for PDF/PNG.
 
@@ -119,11 +119,11 @@ Short list; the full one is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md) (Russi
 
 ```bash
 npm test              # build + full suite
-npm run test:deep     # deep run only (687 checks)
+npm run test:deep     # deep run only (689 checks)
 ```
 
 - Node unit tests for the core (`tests/unit.mjs`, 79 checks) plus Playwright in real Chrome: 15 static scenarios, 5 starting methods, overlay, single phase, tour, tooltips, themes, XLSX/CSV, project, report, zoom, mobile drawer.
-- `tests/deep.mjs` — 687 checks: 58 combinations of phases × modes × starting methods × MCB/MCCB, physical invariants, curves, thermal zone and 2–3 device chain selectivity, short-circuit calculation, voltage/unbalance, thermal cycle, accessibility, contrast of all themes, exports, persistence, boundaries and errors, UI, performance, and numeric baselines of 15 states.
+- `tests/deep.mjs` — 689 checks: 58 combinations of phases × modes × starting methods × MCB/MCCB, physical invariants, curves, thermal zone and 2–3 device chain selectivity, short-circuit calculation, voltage/unbalance, thermal cycle, accessibility, contrast of all themes, exports, persistence, boundaries and errors, UI, performance, and numeric baselines of 15 states.
 - i18n: no Cyrillic left in EN mode (tabs, tooltips, canvas, report, XLSX); switching back to RU restores the text.
 - `tests/desktop.mjs` — 24 checks of the packaged exe, including real CSV/XLSX/PNG/PDF files on disk.
 

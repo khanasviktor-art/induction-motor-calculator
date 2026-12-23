@@ -41,6 +41,17 @@
       cfg: cfg,
       peakI: 0,
       peakT: 0,
+      firstU: null,
+      firstI: null,
+      firstT: null,
+      firstF: null,
+      minU: Infinity,
+      maxI: 0,
+      maxT: 0,
+      tPeakI: 0,
+      tPeakT: 0,
+      maxF: 0,
+      minF: Infinity,
       fNow: 0,
       uNow: 0,
       sNow: 0,
@@ -145,6 +156,15 @@
     }
 
     st.w = w;
+    const uPct = st.uNow * 100;
+    if (st.firstU == null) {
+      st.firstU = uPct; st.firstI = st.iNow; st.firstT = st.tNow; st.firstF = st.fNow;
+    }
+    if (uPct < st.minU) st.minU = uPct;
+    if (st.iNow > st.maxI) { st.maxI = st.iNow; st.tPeakI = st.t; }
+    if (st.tNow > st.maxT) { st.maxT = st.tNow; st.tPeakT = st.t; }
+    if (st.fNow > st.maxF) st.maxF = st.fNow;
+    if (st.fNow < st.minF) st.minF = st.fNow;
     const dTss = m.riseRated * Math.pow(st.iNow / m.i, 2) + (st.nNow < 1 ? 15 : 0);
     st.temp += (m.tempAmbient + dTss - st.temp) / (m.tauMin * 60) * dt;
     st.i2t += st.iNow * st.iNow * dt;
@@ -208,6 +228,20 @@
       peakT: st.peakT,
       nEnd: st.nNow,
       Iend: st.iNow,
+      firstU: st.firstU,
+      minU: isFinite(st.minU) ? st.minU : null,
+      firstI: st.firstI,
+      firstT: st.firstT,
+      firstF: st.firstF,
+      maxI: st.maxI,
+      maxT: st.maxT,
+      tPeakI: st.tPeakI,
+      tPeakT: st.tPeakT,
+      maxF: isFinite(st.maxF) ? st.maxF : null,
+      minF: isFinite(st.minF) ? st.minF : null,
+      uEnd: st.uNow * 100,
+      fEnd: st.fNow,
+      Tend: st.tNow,
       stalled: st.stalled && st.tStart == null,
       /* действующий ток пуска: sqrt(∫I²dt / tпуска) */
       ieq: tSt && tSt > 0 ? Math.sqrt(dose / tSt) : null,
@@ -221,7 +255,13 @@
       const c = Object.assign({}, cfg, { method: mth, duration: 25 });
       if (mth === 'yd' || mth === 'autotr') c.tSwitch = cfg.tSwitch || 2;
       try { return runScenario(motor, c, 25); }
-      catch (e) { return { method: mth, tStart: null, peakI: 0, peakT: 0, nEnd: 0, Iend: 0, stalled: true }; }
+      catch (e) {
+        return {
+          method: mth, tStart: null, peakI: 0, peakT: 0, nEnd: 0, Iend: 0, stalled: true,
+          firstU: null, minU: null, firstI: null, firstT: null, firstF: null,
+          maxI: 0, maxT: 0, tPeakI: 0, tPeakT: 0, maxF: null, minF: null, uEnd: 0, fEnd: 0, Tend: 0
+        };
+      }
     });
   }
 
