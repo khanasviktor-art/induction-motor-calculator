@@ -851,7 +851,7 @@ input[type="range"]:active::-webkit-slider-thumb { cursor: grabbing; }
   color: var(--text-soft);
 }
 @media (min-width: 981px) {
-  .verdict { position: sticky; top: 0; z-index: 18; backdrop-filter: blur(10px); background-color: var(--panel); }
+  .verdict { position: static; }
 }
 .verdict b { color: var(--text); font-family: var(--mono); font-weight: 500; }
 .verdict .sep { width: 1px; height: 13px; background: rgba(var(--ink-rgb),0.1); }
