@@ -228,7 +228,15 @@
     const tmax = mmax * mn;
     const tk1 = 2 * tmax / (1 / sm + sm);
     const boost = Math.max(mst * mn - tk1, 0);
-    const rr1 = clamp(mst * (1 - i0rel * i0rel) / (kst * kst * sn), 1.05, 6);
+    /* Для обычных машин оставляем прежнюю rr1 (стабильность эталонов),
+       а для высокоскользящих, где она упиралась в нижний предел 1,05 и
+       занижала Iп до 30 %, подбираем rr1 < 1 точно под kst. */
+    const rrOld = mst * (1 - i0rel * i0rel) / (kst * kst * sn);
+    const rr1 = rrOld >= 1.05
+      ? Math.min(rrOld, 6)
+      : clamp(mst * (1 - i0rel * i0rel) / (sn * Math.max(kst * kst - i0rel * i0rel, 0.1)), 0.2, 6);
+    const cf2 = connFactor * connFactor;
+    const istNom = kst * I * connFactor;
 
     const motor = {
       mode: cfg.mode, phases: phases, U: U, f: f, poles: poles, ns: ns,
@@ -239,7 +247,7 @@
       kst: kst, mst: mst, mmax: mmax, j: +cfg.jMotor > 0 ? +cfg.jMotor : jm, jAuto: jm,
       i0rel: i0rel, i0: i0rel * I, i2n: I * Math.sqrt(1 - i0rel * i0rel), connFactor: connFactor,
       sm: sm, boost: boost, rr1: rr1,
-      ist: kst * I, mstAbs: mst * mn, mmaxAbs: mmax * mn,
+      ist: istNom, mstAbs: mst * mn * cf2, mmaxAbs: mmax * mn * cf2,
       pLoss: p1 - p2, pConst: (p1 - p2) * 0.52, pVar: (p1 - p2) * 0.48,
       note: phases === 1 ? note + T(' · однофазный, ') + T({ capacitor: 'конденсаторный', split: 'с расщеплённой фазой', psc: 'PSC' }[cfg.motor1phType] || 'конденсаторный') + T(' (типовые данные)') : note,
       catalog: cfg.catalog || null,
@@ -260,11 +268,6 @@
     motor.startsPerHour = startsPerHour;
     motor.tempHot = motor.tempAmbient + (motor.tempLimit - motor.tempAmbient) * hotPct / 100;
     motor.mmaxReal = peakTorque(motor);
-    if (connFactor < 0.999) {
-      motor.mstAbs = motor.mst * motor.mn * connFactor * connFactor;
-      motor.mmaxAbs = motor.mmax * motor.mn * connFactor * connFactor;
-      motor.ist = currentAt(motor, 1, 1);
-    }
     return motor;
   }
 
@@ -567,9 +570,11 @@
     }
     const type = s.type;
     const In = V.pickIn(s, needed);
-    let curve = null, mag;
+    let curve, mag;
     if (type === 'mccb') {
-      mag = +opt.magSet || 10;
+      curve = s.curves.includes(opt.curve) ? opt.curve : s.curves[0];
+      const range = s.mag[curve] || [10, 10];
+      mag = +opt.magSet || range[0] || 10;
     } else {
       curve = s.curves.includes(opt.curve) ? opt.curve : (s.curves.includes('D') ? 'D' : s.curves[0]);
       mag = s.mag[curve] ? s.mag[curve][0] : 10;
@@ -583,7 +588,7 @@
        вышестоящих. Для каждого вышестоящего серия/кривая по умолчанию
        наследуются от нижестоящего, но могут быть заданы свои. */
     const downDev = V.device({
-      series: s.id, curve: type === 'mccb' ? s.curves[0] : curve,
+      series: s.id, curve: curve,
       In: In, magSet: type === 'mccb' ? mag : undefined
     });
     const upDevs = [];
@@ -802,7 +807,8 @@
     const fuse = selectFuse(Is);
     const drop = voltageDrop(op.I, cable.length, cable.section, cable.material, op.cos, Uline, motor.phases, cable.insulation, cable.parallel);
     const dropStart = voltageDrop(iStart, cable.length, cable.section, cable.material, 0.30, Uline, motor.phases, cable.insulation, cable.parallel);
-    const sc = scCheck(cable.section, isc, cable.material, cable.insulation, breaker.In);
+    const cableArea = cable.section * Math.max(1, cable.parallel || 1);
+    const sc = scCheck(cableArea, isc, cable.material, cable.insulation, breaker.In);
     const nominalU = nominalMotorVoltage(motor, cfg);
     const supplyDevPct = (motor.U - nominalU) / nominalU * 100;
     const terminalDevPct = (op.U - nominalU) / nominalU * 100;

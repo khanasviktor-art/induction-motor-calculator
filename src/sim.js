@@ -34,6 +34,7 @@
       stallTimer: 0,
       uSoft: 0,
       tStart: null,
+      nAtStart: null,
       samples: [],
       lastSample: -1,
       cable: cfg.cable || null,
@@ -46,6 +47,7 @@
       firstT: null,
       firstF: null,
       minU: Infinity,
+      maxU: 0,
       maxI: 0,
       maxT: 0,
       tPeakI: 0,
@@ -114,8 +116,12 @@
       w = Math.max(0, w + dw);
       const s = Math.max(0, Math.min(1, (ws - w) / ws));
       if (st.t < 0.01) w = Math.max(w, wRef);
-      const uF = Math.max(0.04, 0.04 + 0.96 * Math.min(1, f / fNom));
+      let uF = Math.max(0.04, 0.04 + 0.96 * Math.min(1, f / fNom));
       const I = m.i * Math.sqrt(m.i0rel * m.i0rel + (1 - m.i0rel * m.i0rel) * Math.min(9, Math.abs(Tcmd) / m.mn));
+      if (st.cable && st.cable.section) {
+        const dPct = E.voltageDrop(I, st.cable.length, st.cable.section, st.cable.material, 0.85, m.U, m.phases, st.cable.insulation, st.cable.parallel).pct / 100;
+        uF = Math.max(0.04, uF * Math.max(0.6, 1 - dPct));
+      }
       st.fNow = f;
       st.uNow = uF;
       st.sNow = s;
@@ -161,6 +167,7 @@
       st.firstU = uPct; st.firstI = st.iNow; st.firstT = st.tNow; st.firstF = st.fNow;
     }
     if (uPct < st.minU) st.minU = uPct;
+    if (uPct > st.maxU) st.maxU = uPct;
     if (st.iNow > st.maxI) { st.maxI = st.iNow; st.tPeakI = st.t; }
     if (st.tNow > st.maxT) { st.maxT = st.tNow; st.tPeakT = st.t; }
     if (st.fNow > st.maxF) st.maxF = st.fNow;
@@ -169,7 +176,10 @@
     st.temp += (m.tempAmbient + dTss - st.temp) / (m.tauMin * 60) * dt;
     st.i2t += st.iNow * st.iNow * dt;
 
-    if (st.tStart == null && st.nNow >= 0.95 * m.n) st.tStart = st.t;
+    if (st.tStart == null && st.nNow >= 0.95 * m.n) {
+      st.tStart = st.t;
+      st.nAtStart = st.nNow;
+    }
     // «Опрокидывание» — это устойчивое стояние, а не первые секунды плавного пуска.
     if (st.nNow > 0.05 * m.n) {
       st.stalled = false;
@@ -227,9 +237,11 @@
       peakI: st.peakI,
       peakT: st.peakT,
       nEnd: st.nNow,
+      nAtStart: st.nAtStart,
       Iend: st.iNow,
       firstU: st.firstU,
       minU: isFinite(st.minU) ? st.minU : null,
+      maxU: isFinite(st.maxU) && st.maxU > 0 ? st.maxU : null,
       firstI: st.firstI,
       firstT: st.firstT,
       firstF: st.firstF,
@@ -251,14 +263,15 @@
 
   function compare(motor, cfg) {
     const methods = motor.phases === 1 ? ['dol', 'soft', 'vfd'] : ['dol', 'yd', 'soft', 'vfd', 'autotr'];
+    const dur = Math.max(2, +cfg.duration || 25);
     return methods.map(function (mth) {
-      const c = Object.assign({}, cfg, { method: mth, duration: 25 });
+      const c = Object.assign({}, cfg, { method: mth, duration: dur });
       if (mth === 'yd' || mth === 'autotr') c.tSwitch = cfg.tSwitch || 2;
-      try { return runScenario(motor, c, 25); }
+      try { return runScenario(motor, c, dur); }
       catch (e) {
         return {
-          method: mth, tStart: null, peakI: 0, peakT: 0, nEnd: 0, Iend: 0, stalled: true,
-          firstU: null, minU: null, firstI: null, firstT: null, firstF: null,
+          method: mth, tStart: null, peakI: 0, peakT: 0, nEnd: 0, nAtStart: null, Iend: 0, stalled: true,
+          firstU: null, minU: null, maxU: null, firstI: null, firstT: null, firstF: null,
           maxI: 0, maxT: 0, tPeakI: 0, tPeakT: 0, maxF: null, minF: null, uEnd: 0, fEnd: 0, Tend: 0
         };
       }

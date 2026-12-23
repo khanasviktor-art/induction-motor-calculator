@@ -208,6 +208,57 @@ check(sim.nEnd > rep.motor.n * 0.9, 'sim: вышел на скорость');
 check(sim.samples && sim.samples.length > 10, 'sim: выборка');
 check(finite(sim.ieq) && sim.ieq > 0, 'sim: Iэкв');
 check(sim.duration === 10, 'sim: горизонт');
+check(near(sim.nAtStart, 0.95 * rep.motor.n, 0.01), 'sim: скорость на рубеже 95 %', sim.nAtStart);
+check(sim.maxU != null && sim.maxU > 90, 'sim: максимальное U за пуск', sim.maxU);
+
+/* Аудит 0.13.1: Iп каталога, непрерывность, ВТХ, безопасный пуск, ПЧ и горизонт */
+{
+  let worst = 0;
+  for (const c of D.MOTOR_DB) {
+    const conn = /220\/380/.test(c.un) ? 'Y' : 'D';
+    const cf = conn === 'Y' ? (380 / Math.sqrt(3)) / 220 : 1;
+    const mm = E.buildMotor({
+      mode: 'catalog', catalog: c, phases: 3, voltage: 380, freq: 50, conn, poles: c.poles,
+      effAuto: true, cosAuto: true, kstAuto: true, mstAuto: true, mmaxAuto: true, slipAuto: true,
+      jMotor: 0, motorClass: 'F', tauMotor: 0, motorAmbient: 40, connFactor: cf
+    });
+    const want = c.kst * mm.i * cf;
+    worst = Math.max(worst, Math.abs(E.currentAt(mm, 1, 1) / want - 1), Math.abs(mm.ist / want - 1));
+  }
+  check(worst < 0.02, 'аудит: currentAt(1) и Iп совпадают с kst·I для всех 54 двигателей', worst);
+  const cat63 = D.MOTOR_DB.find(x => x.type === 'АИР63В2');
+  const mk63 = U => E.buildMotor({
+    mode: 'catalog', catalog: cat63, phases: 3, voltage: U, freq: 50, conn: 'Y', poles: 2,
+    effAuto: true, cosAuto: true, kstAuto: true, mstAuto: true, mmaxAuto: true, slipAuto: true,
+    jMotor: 0, motorClass: 'F', tauMotor: 0, motorAmbient: 40, connFactor: (U / Math.sqrt(3)) / 220
+  });
+  const i3805 = mk63(380.5).ist, i381 = mk63(381).ist;
+  check(Math.abs(i381 / i3805 - 1) < 0.01, 'аудит: нет скачка Iп при 380,5 → 381 В', { i3805, i381 });
+  const sTmax = V.get('abb-tmax-xt');
+  const tripMag5 = V.thermalTripTime(sTmax, 'TMD', 16, 80, 5);
+  const tripMag10 = V.thermalTripTime(sTmax, 'TMD', 16, 80, 10);
+  check(tripMag5 < 0.2 && tripMag10 > 1, 'аудит: уставка MCCB учитывается в тепловой ВТХ', { tripMag5, tripMag10 });
+  const brTma = E.selectBreaker(100, 500, {
+    startMethod: 'dol', curve: 'TMA', type: 'mccb', series: 'abb-tmax-xt', magSet: 5, upstream: 0, phases: 3
+  });
+  check(brTma.curve === 'TMA' && brTma.chain.devices[0].curve === 'TMA' && brTma.mag === 5,
+    'аудит: кривая TMA сохраняется в расчёте и цепочке', { curve: brTma.curve, chain: brTma.chain.devices[0].curve });
+  const thSafe = T.start({
+    breaker: { In: 16, series: 'abb-tmax-xt', type: 'mccb', mag: 10, curve: 'TMD' },
+    seriesId: 'abb-tmax-xt', Istart: 4,
+    cmp: { tStart: 5, ieq: 2.9, stalled: false, duration: 20, nEnd: 2800 }, startsPerHour: 0
+  });
+  check(thSafe.safeLow && thSafe.level === 'ok' && thSafe.trip === null && !thSafe.incomplete,
+    'аудит: Iэкв < 1,05·Iн — безопасный пуск, а не «нет данных»', thSafe);
+  const cfgV = { method: 'vfd', tRamp: 6, duration: 12, load: cfg.load, jExtra: 0.3, method2: 'vfd' };
+  const cableLong = Object.assign({}, rep.cable, { length: 300, section: 4 });
+  const vNo = S.runScenario(rep.motor, Object.assign({}, cfgV, { cable: null }), 12);
+  const vCab = S.runScenario(rep.motor, Object.assign({}, cfgV, { cable: cableLong }), 12);
+  check(vNo.uEnd - vCab.uEnd > 0.5, 'аудит: ПЧ учитывает падение напряжения в кабеле', { no: vNo.uEnd, cab: vCab.uEnd });
+  const cmp4 = S.compare(rep.motor, { method: 'dol', tSwitch: 2, tRamp: 6, uStart: 30, iLimit: 3,
+    duration: 4, load: cfg.load, jExtra: 0.3, speed: 1, cable: rep.cable });
+  check(cmp4.every(x => x.duration === 4), 'аудит: compare уважает заданное время моделирования', cmp4.map(x => x.duration));
+}
 
 console.log(failed ? 'unit: FAIL' : `unit: ok (${checks} проверок)`);
 process.exitCode = failed ? 1 : 0;

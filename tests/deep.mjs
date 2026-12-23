@@ -484,6 +484,14 @@ section('3. ВТХ и защита');
   /* кэш сравнения обязан реагировать на J нагрузки; тяжёлый маховик
      удлиняет пуск настолько, что автомат не успевает по теплу */
   await setSeg('#segBrk', 'mccb');
+  /* сравнение теперь уважает время моделирования; для тяжёлого маховика
+     задаём горизонт 30 с, чтобы пуск успел завершиться */
+  await page.evaluate(() => {
+    const el = document.querySelector('#simDuration');
+    el.value = '30';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.waitForTimeout(900);
   const jBefore = await page.evaluate(() => {
     const c = (window.__mcDebug.compare || []).find(x => x.method === window.__mcDebug.state.startMethod);
     return c && c.tStart != null ? c.tStart : null;
@@ -532,6 +540,11 @@ section('3. ВТХ и защита');
     el.dispatchEvent(new Event('input', { bubbles: true }));
   });
   await setNum('jExtra', 0.3);
+  await page.evaluate(() => {
+    const el = document.querySelector('#simDuration');
+    el.value = '20';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   await page.waitForTimeout(800);
 
   await page.click('.tab-btn[data-tab="calc"]');

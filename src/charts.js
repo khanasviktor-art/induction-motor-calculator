@@ -330,7 +330,7 @@
         ctx.beginPath(); ctx.moveTo(x0, py); ctx.lineTo(x1, py); ctx.stroke();
         ctx.restore();
         if (hl.label) {
-          ctx.fillStyle = hl.color || THEME.refText;
+          ctx.fillStyle = hl.labelColor || hl.color || THEME.refText;
           ctx.font = FONT_UI;
           ctx.textAlign = 'right';
           ctx.textBaseline = 'bottom';
@@ -376,7 +376,7 @@
         ctx.beginPath(); ctx.moveTo(px, y0); ctx.lineTo(px, y1); ctx.stroke();
         ctx.restore();
         if (vl.label) {
-          ctx.fillStyle = vl.color || THEME.refText;
+          ctx.fillStyle = vl.labelColor || vl.color || THEME.refText;
           ctx.font = FONT_UI;
           ctx.textAlign = 'left';
           ctx.textBaseline = 'top';

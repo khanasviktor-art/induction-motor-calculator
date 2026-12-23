@@ -33,12 +33,12 @@ For engineers and electricians who need a quick check of a motor and its feeder:
 - **Short-circuit current**: manual or calculated from the transformer (Sn, uk, Pk) and the selected cable; Icu and I²t checks use the calculated current.
 - **Voltage and unbalance**: terminal voltage deviation from rated (±5/±10 %) and phase unbalance with heating and load-derating estimate.
 - **Thermal cycle**: peak temperature for repeated starts using start time, rms current and cooling.
-- **Starting check against the thermal zone**: the start point is compared with the breaker's thermal curve using the rms starting current (∫I²dt/t), not the peak — "passes", "at the edge", "outside the zone". Plus a thermal margin for repeated starts.
+- **Starting check against the thermal zone**: the start point is compared with the breaker's thermal curve using the rms starting current (∫I²dt/t), not the peak — "passes", "at the edge", "outside the zone"; below the thermal threshold — "outside the thermal zone". The MCCB setting (`mccbMag`) and TMD/TMA curve are applied to the thermal curve, trip band and TCC; the cable line follows `t=(k·S·n/I)²` including material, insulation and parallel cables; the starting marker comes from the numerical model (including the Y–Δ/AT changeover surge). Plus a thermal margin for repeated starts.
 - Motor thermal model: hot/cold start, overload class 10/20/30, starts per hour, cooling time constant.
 
 **Charts and starting**
 - Mechanical characteristic as torque vs speed (torque horizontal), I/U, n/s/f₂, η/cosφ, powers.
-- Four transient charts n(t), I(t), M(t), U(t)/f(t) with zoom and overlay of a second starting method; a brief transient analysis and comparative summary of the selected methods.
+- Four transient charts n(t), I(t), M(t), U(t)/f(t) with zoom and overlay of a second starting method; a brief transient analysis, comparative summary and a "Fault causes" block (soft-starter current limit, VFD ramp time, voltage drop, inertia, load, connection, simulation horizon).
 - **Simulation time** 2…120 s: the run stops by itself, samples are kept for the whole interval.
 - Wheel zoom, pan, double-click reset, PNG of every chart and a selectable chart set for PDF/PNG.
 
@@ -51,7 +51,8 @@ For engineers and electricians who need a quick check of a motor and its feeder:
 - Russian and English (RU/EN in the header): units, decimal separator, chart labels, report, XLSX.
 - Five color schemes: dark, light, "Graphite", "Ocean", "Warm paper" + "system"; increased contrast of text, borders and accents in all schemes.
 - Accessibility: skip link, tab roles and aria states, arrow-key tab switching, visible focus, `prefers-reduced-motion`.
-- Sidebar parameter blocks are numbered cards; the panel can be hidden and resized (280…560 px); tooltips on every field; first-run tour; mobile layout.
+- Sidebar parameter blocks are numbered 01…05 and can be collapsed (state persisted); the panel can be hidden and resized (280…560 px); tooltips on every field and on section status badges (✓ / ! / ×) explaining the issue; first-run tour; mobile layout.
+- The calculation is not tied to the АИР catalog: for a non-standard/imported motor enter P₂ (or current), voltage, frequency, poles/slip and nameplate efficiency, cosφ, kst/mst/mmax manually.
 - "More" menu for secondary actions, section status badges, "Go to checks", click a warning to jump to the field, mechanism presets, hotkeys, copy summary, variants with apply and ΔU comparison.
 
 ## Quick start
@@ -122,7 +123,8 @@ npm test              # build + full suite
 npm run test:deep     # deep run only (689 checks)
 ```
 
-- Node unit tests for the core (`tests/unit.mjs`, 79 checks) plus Playwright in real Chrome: 15 static scenarios, 5 starting methods, overlay, single phase, tour, tooltips, themes, XLSX/CSV, project, report, zoom, mobile drawer.
+- Node unit tests for the core (`tests/unit.mjs`, 88 checks) plus Playwright in real Chrome: 15 static scenarios, 5 starting methods, overlay, single phase, tour, tooltips, themes, XLSX/CSV, project, report, zoom, mobile drawer.
+- `tests/audit-fixes.mjs` — 16 regression checks from the 0.13.1 audit (TCC, MCCB/TMA, safe start, fault causes, collapsible sections, status tooltips, unbalance, theme and PNG).
 - `tests/deep.mjs` — 689 checks: 58 combinations of phases × modes × starting methods × MCB/MCCB, physical invariants, curves, thermal zone and 2–3 device chain selectivity, short-circuit calculation, voltage/unbalance, thermal cycle, accessibility, contrast of all themes, exports, persistence, boundaries and errors, UI, performance, and numeric baselines of 15 states.
 - i18n: no Cyrillic left in EN mode (tabs, tooltips, canvas, report, XLSX); switching back to RU restores the text.
 - `tests/desktop.mjs` — 24 checks of the packaged exe, including real CSV/XLSX/PNG/PDF files on disk.
@@ -180,7 +182,7 @@ src/
 build.mjs               inlines src/ → index.html
 desktop/                Electron shell (main.js, preload.js, save.js, app/)
 tools/                  i18n, shell build, icon
-tests/                  Playwright: engine, smoke, charts, features, i18n, deep, desktop
+tests/                  Playwright: engine, smoke, charts, features, audit-fixes, i18n, deep, desktop
 docs/                   documentation and screenshots
 .github/                CI and issue/PR templates
 ```

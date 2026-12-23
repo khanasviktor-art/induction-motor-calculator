@@ -44,7 +44,8 @@
     sim: { tSwitch: 2, tRamp: 6, uStart: 30, iLimit: 3, duration: 20, speed: 1, overlay: 'none' },
     charts: { torque: true, iu: true, speed: true, eff: true, power: true },
     exportCharts: { torque: true, iu: true, speed: true, eff: true, power: true, simN: true, simI: true, simT: true, simU: true, vtc: true },
-    tab: 'calc', theme: 'dark', sidebarWidth: 374, sidebarCollapsed: false
+    tab: 'calc', theme: 'dark', sidebarWidth: 374, sidebarCollapsed: false,
+    collapsedSections: {}
   };
 
   /* какие графики включать в PDF и PNG-экспорт */
@@ -107,6 +108,7 @@
   const setPath = (o, p, v) => { const ks = p.split('.'); let x = o; for (let i = 0; i < ks.length - 1; i++) x = x[ks[i]]; x[ks[ks.length - 1]] = v; };
 
   let lastRep = null, lastKey = '', compareData = null, compareTimer = 0, lastCompareKey = '';
+  let breakerAutoChange = null;
   let warnOnly = false;
   let simState = null, ghostState = null, simRunning = false, simMotorKey = '', simMethodKey = '', simFollow = false;
 
@@ -319,16 +321,16 @@
   }
   function showTip(btn) {
     const pop = document.getElementById('tipPop');
-    const text = tipText(btn.dataset.tip);
+    const text = btn.dataset.tipText || tipText(btn.dataset.tip);
     if (!pop || !text) return;
     if (activeTip && activeTip !== btn) {
       activeTip.classList.remove('active');
-      activeTip.setAttribute('aria-expanded', 'false');
+      if (activeTip.hasAttribute('aria-expanded')) activeTip.setAttribute('aria-expanded', 'false');
     }
     activeTip = btn;
     btn.classList.add('active');
-    btn.setAttribute('aria-expanded', 'true');
-    pop.innerHTML = text;
+    if (btn.classList.contains('tip-btn')) btn.setAttribute('aria-expanded', 'true');
+    pop.textContent = text;
     pop.classList.add('show');
     pop.setAttribute('aria-hidden', 'false');
     const r = btn.getBoundingClientRect();
@@ -346,7 +348,7 @@
     if (pop) { pop.classList.remove('show'); pop.setAttribute('aria-hidden', 'true'); pop.innerHTML = ''; }
     if (activeTip) {
       activeTip.classList.remove('active');
-      activeTip.setAttribute('aria-expanded', 'false');
+      if (activeTip.hasAttribute('aria-expanded')) activeTip.setAttribute('aria-expanded', 'false');
     }
     activeTip = null;
   }
@@ -878,6 +880,7 @@
 
   function recalc() {
     let rep;
+    breakerAutoChange = null;
     try {
       rep = E.buildReport(buildCfg());
     } catch (err) {
@@ -887,7 +890,9 @@
     }
     lastRep = rep;
     const wantSeries = state.breakerAuto && state.breakerPreferredSeries ? state.breakerPreferredSeries : state.breakerSeries;
+    const prevBrkType = state.breakerType, prevBrkSeries = state.breakerSeries;
     if (rep.breaker && rep.breaker.series && rep.breaker.series !== state.breakerSeries) {
+      if (!state.breakerAuto) breakerAutoChange = { from: prevBrkType, to: rep.breaker.type, series: prevBrkSeries };
       if (rep.breaker.series !== wantSeries) {
         if (!state.breakerAuto) {
           state.breakerPreferredSeries = state.breakerSeries;
@@ -939,6 +944,8 @@
       resetSim(false);
     } else if (simState) {
       simState.cfg = simCfg();
+      simState.cable = rep.cable;
+      if (ghostState) ghostState.cable = rep.cable;
     }
     updateCompare();
     if (I18N.isEn()) I18N.translateDom(document.body);
@@ -946,7 +953,8 @@
 
   function motorKey(rep) {
     const m = rep.motor;
-    return [m.p2.toFixed(3), m.i.toFixed(3), m.n.toFixed(1), m.j.toFixed(4), m.kst, m.mst, m.mmax, m.U].join('|');
+    return [m.p2.toFixed(3), m.i.toFixed(3), m.n.toFixed(1), m.j.toFixed(4), m.kst, m.mst, m.mmax, m.U,
+      m.phases, m.conn, (m.connFactor || 1).toFixed(4), m.sn.toFixed(5), m.f].join('|');
   }
 
   let toastTimer = 0;
@@ -963,7 +971,61 @@
     }
   }
 
+  const SIDE_SECTION_NAMES = {
+    net: 'Сеть', motor: 'Двигатель', load: 'Нагрузка', cable: 'Кабель', protect: 'Защита и пуск'
+  };
+  function setupSideSections() {
+    $$('.side-block').forEach(block => {
+      if (block.dataset.secReady) return;
+      const h = block.querySelector('.side-title');
+      if (!h) return;
+      const key = block.dataset.sec || ('sec' + Object.keys(SIDE_SECTION_NAMES).length);
+      const body = document.createElement('div');
+      body.className = 'side-body';
+      body.id = 'sideBody-' + key;
+      while (h.nextSibling) body.appendChild(h.nextSibling);
+      block.appendChild(body);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'side-collapse';
+      btn.setAttribute('aria-controls', body.id);
+      btn.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      h.appendChild(btn);
+      btn.addEventListener('click', e => { e.stopPropagation(); toggleSideSection(key); });
+      h.addEventListener('click', e => {
+        if (e.target.closest('.side-status') || e.target.closest('.side-collapse')) return;
+        toggleSideSection(key);
+      });
+      block.dataset.secReady = '1';
+    });
+    applySideSections();
+  }
+  function applySideSections() {
+    const st = state.collapsedSections || {};
+    $$('.side-block').forEach(block => {
+      const key = block.dataset.sec;
+      if (!key) return;
+      const col = !!st[key];
+      block.classList.toggle('collapsed', col);
+      const btn = block.querySelector('.side-collapse');
+      if (btn) {
+        const label = col ? t('Развернуть раздел') : t('Свернуть раздел');
+        btn.setAttribute('aria-expanded', col ? 'false' : 'true');
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
+      }
+      const body = block.querySelector('.side-body');
+      if (body) body.hidden = col;
+    });
+  }
+  function toggleSideSection(key) {
+    if (!state.collapsedSections || typeof state.collapsedSections !== 'object') state.collapsedSections = {};
+    state.collapsedSections[key] = !state.collapsedSections[key];
+    applySideSections();
+    saveState();
+  }
   function applySidebarLayout() {
+    applySideSections();
     const w = Math.max(280, Math.min(560, Math.round(+state.sidebarWidth || 374)));
     state.sidebarWidth = w;
     document.documentElement.style.setProperty('--sidebar-w', w + 'px');
@@ -1101,7 +1163,7 @@
     return MC.thermal.start({
       breaker: rep.breaker,
       seriesId: rep.breaker.series || state.breakerSeries,
-      Istart: rep.iStart || rep.motor.ist,
+      Istart: effectiveStartPeak(rep) || rep.motor.ist,
       cmp: (compareData || []).find(x => x.method === state.startMethod),
       startsPerHour: +state.motorStartsPerHour || 0
     });
@@ -1115,6 +1177,29 @@
     return E.thermalCycle(rep.motor, {
       startsPerHour: starts, tStart: cmp.tStart, Ieq: cmp.ieq || rep.iStart
     });
+  }
+
+  function selectedCompare() {
+    return (compareData || []).find(x => x.method === state.startMethod) || null;
+  }
+  /* Пик пуска для защиты и ВТХ: если переходный расчёт уже есть, берём
+     пик численной модели (он учитывает бросок Y–Δ/АТ и ограничение
+     софтстартера), иначе — статическую оценку. */
+  function effectiveStartPeak(rep, cmp) {
+    if (cmp === undefined) cmp = selectedCompare();
+    return cmp && cmp.peakI > 0 ? cmp.peakI : (rep.iStart || 0);
+  }
+  function effectiveBreakerMagOk(rep, cmp) {
+    return !!rep && !!rep.breaker && rep.breaker.magTrip > effectiveStartPeak(rep, cmp) * 1.1;
+  }
+  function effectiveDropStart(rep, cmp) {
+    if (!rep || !rep.cable || !rep.cable.section || !rep.motor) return rep ? rep.dropStart : null;
+    const pk = effectiveStartPeak(rep, cmp);
+    return E.voltageDrop(pk, rep.cable.length, rep.cable.section, rep.cable.material, 0.30, rep.motor.U, rep.motor.phases, rep.cable.insulation, rep.cable.parallel);
+  }
+  function effectiveStartDropOk(rep, cmp) {
+    const ds = effectiveDropStart(rep, cmp);
+    return !!ds && ds.pct <= (+state.cable.startDropLimit || 15);
   }
 
   function renderScHint(rep) {
@@ -1134,29 +1219,32 @@
      в отчёте и в XLSX. severity: bad — замечание, warn — предупреждение. */
   function buildChecks(rep) {
     const th = thermalStart(rep);
+    const magOk = effectiveBreakerMagOk(rep);
+    const startDropOk = effectiveStartDropOk(rep);
+    const effTemp = (rep.voltage && rep.voltage.tempUnbalance != null) ? rep.voltage.tempUnbalance : rep.op.temp;
     const list = [
-      { key: 'cable', label: 'Сечение по нагреву', ok: rep.checks.cable, severity: 'bad' },
+      { key: 'cable', label: t('Сечение по нагреву'), ok: rep.checks.cable, severity: 'bad' },
       { key: 'drop', label: tf('Падение напряжения ≤ {v} %', { v: nf(state.dropLimit, 1) }), ok: rep.checks.drop, severity: 'warn' },
-      { key: 'startDrop', label: tf('Просадка при пуске ≤ {v} %', { v: nf(state.cable.startDropLimit, 0) }), ok: rep.checks.startDrop, severity: 'bad' },
-      { key: 'breakerCurrent', label: 'Автомат ≥ рабочего тока', ok: rep.checks.breakerCurrent, severity: 'bad' },
-      { key: 'breakerCable', label: 'Автомат ≤ тока кабеля', ok: rep.checks.breakerCable, severity: 'bad' },
-      { key: 'breakerMag', label: 'Отсечка выше Iп', ok: rep.checks.breakerMag, severity: 'warn' },
-      { key: 'temp', label: tf('Температура обмотки {t} °C ≤ предела {lim} °C', { t: nf(rep.op.temp, 0), lim: rep.motor.tempLimit }), ok: rep.op.temp <= rep.motor.tempLimit, severity: 'bad' }
+      { key: 'startDrop', label: tf('Просадка при пуске ≤ {v} %', { v: nf(state.cable.startDropLimit, 0) }), ok: startDropOk, severity: 'bad' },
+      { key: 'breakerCurrent', label: t('Автомат ≥ рабочего тока'), ok: rep.checks.breakerCurrent, severity: 'bad' },
+      { key: 'breakerCable', label: t('Автомат ≤ тока кабеля'), ok: rep.checks.breakerCable, severity: 'bad' },
+      { key: 'breakerMag', label: t('Отсечка выше Iп'), ok: magOk, severity: 'warn' },
+      { key: 'temp', label: tf('Температура обмотки {t} °C ≤ предела {lim} °C', { t: nf(effTemp, 0), lim: rep.motor.tempLimit }), ok: effTemp <= rep.motor.tempLimit, severity: 'bad' }
     ];
     if (th.incomplete) list.push({ key: 'startComplete', label: tf('Пуск завершён за {d} с', { d: nf(th.duration, 0) }), ok: false, severity: 'bad' });
-    else if (th.level) list.push({ key: 'thermal', label: 'Пуск в тепловой зоне автомата', ok: th.level !== 'bad', severity: 'bad' });
+    else if (th.level) list.push({ key: 'thermal', label: t('Пуск в тепловой зоне автомата'), ok: th.level !== 'bad', severity: 'bad' });
     if (th.duty) list.push({ key: 'duty', label: tf('Тепловой запас при {n} пусках/час', { n: th.duty.starts }), ok: th.duty.ok, severity: 'warn' });
     list.push(
-      { key: 'icu', label: 'Icu ≥ тока КЗ', ok: rep.checks.breakerIcu, severity: 'bad' },
-      { key: 'sc', label: 'Термическая стойкость', ok: rep.checks.sc, severity: 'bad' },
-      { key: 'contactor', label: 'Контактор AC-3', ok: rep.checks.contactor, severity: 'bad' },
-      { key: 'stability', label: 'Устойчивость при нагрузке', ok: !rep.op.stalled, severity: 'bad' }
+      { key: 'icu', label: t('Icu ≥ тока КЗ'), ok: rep.checks.breakerIcu, severity: 'bad' },
+      { key: 'sc', label: t('Термическая стойкость'), ok: rep.checks.sc, severity: 'bad' },
+      { key: 'contactor', label: t('Контактор AC-3'), ok: rep.checks.contactor, severity: 'bad' },
+      { key: 'stability', label: t('Устойчивость при нагрузке'), ok: !rep.op.stalled, severity: 'bad' }
     );
     if (rep.voltage) {
       list.push({ key: 'voltage', label: tf('Напряжение на зажимах {u} В в пределах ±10 % от {n} В', { u: nf(rep.voltage.terminalU, 0), n: nf(rep.voltage.nominalU, 0) }), ok: rep.voltage.okTerminal, severity: 'bad' });
       list.push({ key: 'unbalance', label: tf('Несимметрия фаз {u} % ≤ 2 %', { u: nf(rep.voltage.unbalance, 1) }), ok: rep.voltage.unbalance <= 2, severity: 'warn' });
     }
-    if (chainPairs(rep).length) list.push({ key: 'selectivity', label: chainPairs(rep).length > 1 ? 'Селективность цепочки' : 'Селективность', ok: rep.checks.breakerSel, severity: 'bad' });
+    if (chainPairs(rep).length) list.push({ key: 'selectivity', label: chainPairs(rep).length > 1 ? t('Селективность цепочки') : t('Селективность'), ok: rep.checks.breakerSel, severity: 'bad' });
     return list;
   }
 
@@ -1243,8 +1331,19 @@
     saveState();
   }
 
+  function canvasPNGData(cv, bg) {
+    if (!cv || !cv.width || !cv.height) return '';
+    const tmp = document.createElement('canvas');
+    tmp.width = cv.width; tmp.height = cv.height;
+    const g = tmp.getContext('2d');
+    g.fillStyle = bg || '#ffffff';
+    g.fillRect(0, 0, tmp.width, tmp.height);
+    g.drawImage(cv, 0, 0);
+    return tmp.toDataURL('image/png');
+  }
   async function exportSelectedPng() {
     if (!lastRep) return;
+    const bg = (MC.getChartTheme && MC.getChartTheme().panel) || '#ffffff';
     const selected = EXPORT_CHARTS.filter(d => exportChartSelected(d.key)).map(d => d.key);
     if (!selected.length) {
       setStatus(t('выберите хотя бы один график'), 'bad');
@@ -1257,7 +1356,7 @@
       power: ['motor-power.png', charts.power]
     };
     selected.forEach(k => {
-      if (staticMap[k]) jobs.push([staticMap[k][0], staticMap[k][1].toPNGData('#ffffff')]);
+      if (staticMap[k]) jobs.push([staticMap[k][0], staticMap[k][1].toPNGData(bg)]);
     });
     const simKeys = selected.filter(k => k.indexOf('sim') === 0);
     if (simKeys.length) {
@@ -1269,7 +1368,7 @@
       try {
         drawVTC(lastRep);
         const cv = $('#chartVTC');
-        if (cv) jobs.push(['motor-vtc.png', cv.toDataURL('image/png')]);
+        if (cv) jobs.push(['motor-vtc.png', canvasPNGData(cv, bg)]);
       } catch (e) { }
     }
     let saved = 0;
@@ -1285,6 +1384,7 @@
   function openReport() {
     if (!lastRep) return;
     const m = lastRep.motor, c = lastRep.cable, b = lastRep.breaker, op = lastRep.op;
+    const dsRep = effectiveDropStart(lastRep);
     const prevTheme = document.documentElement.getAttribute('data-theme') || 'dark';
     const savedViews = {};
     ['torque', 'iu', 'speed', 'eff', 'power'].forEach(k => { savedViews[k] = charts[k].view; charts[k].view = null; });
@@ -1307,7 +1407,7 @@
       try {
         drawVTC(lastRep);
         const cv = $('#chartVTC');
-        if (cv) vtcImg = cv.toDataURL('image/png');
+        if (cv) vtcImg = canvasPNGData(cv, '#ffffff');
       } catch (e) { vtcImg = ''; }
     }
     const trImgs = wantTrans ? reportTransientImages(lastRep) : null;
@@ -1378,6 +1478,7 @@
     const thTxt = th.pending ? t('не рассчитана')
       : th.incomplete ? t('не проверена (пуск не завершён)')
       : (th.tStart != null && th.trip != null) ? tf('{tr} с / пуск {ts} с', { tr: nf(Math.max(th.trip, 0.02), 2), ts: nf(th.tStart, 2) })
+      : th.safeLow ? tf('вне тепловой зоны (Iэкв {ieq} А)', { ieq: nf(th.Ieq, th.Ieq < 10 ? 2 : th.Ieq < 100 ? 1 : 0) })
       : '—';
     const rows = arr => arr.map(x => `<tr><td>${x[0]}</td><td class="r">${x[1]}</td></tr>`).join('');
     const chkRows = checksList(lastRep);
@@ -1430,7 +1531,7 @@
   <span>${t('Сеть')}: ${m.phases === 1 ? t('1 фаза') : t('3 фазы')} · ${nu(m.U, 0, 'В')} · ${nf(m.f, 0)} ${t('Гц')}${m.phases === 3 ? ' · ' + (m.conn === 'D' ? 'Δ' : 'Y') : ''}</span>
   <span>${t('Двигатель')}: ${m.catalog ? t(m.catalog.type) : nu(m.p2, 1, 'кВт')} · ${nf(m.p2, 1)} ${t('кВт')} · ${m.poles} ${t('полюса')}</span>
   <span>${t('Нагрузка')}: ${loadName} · ${nf(state.loadPct, 0)} % · J ${nf(+state.jExtra || 0, 2)} ${t('кг·м²')}</span>
-  <span>${t('Кабель')}: ${csec} ${c.material === 'al' ? 'Al' : 'Cu'} · ${nf(c.length, 0)} ${t('м')} · ΔU ${nf(lastRep.drop.pct, 2)} % / ${nf(lastRep.dropStart.pct, 1)} %</span>
+  <span>${t('Кабель')}: ${csec} ${c.material === 'al' ? 'Al' : 'Cu'} · ${nf(c.length, 0)} ${t('м')} · ΔU ${nf(lastRep.drop.pct, 2)} % / ${nf(dsRep.pct, 1)} %</span>
   <span>${t('Пуск')}: ${t(methodLabel(state.startMethod))}</span>
 </div>
 
@@ -1453,7 +1554,7 @@
   ['Несимметрия фаз', nf(lastRep.voltage.unbalance, 1) + ' %'],
   ['Класс изоляции', m.motorClass + ' (' + m.tempLimit + ' °C)'],
   ['Способ пуска', methodLabel(state.startMethod)],
-  ['Расчётный ток пуска', nf(lastRep.iStart, 0) + ' А'],
+  ['Расчётный ток пуска', nf(effectiveStartPeak(lastRep), effectiveStartPeak(lastRep) < 10 ? 2 : effectiveStartPeak(lastRep) < 100 ? 1 : 0) + ' А'],
   ['Время разгона', cmp && cmp.tStart != null ? nf(cmp.tStart, 2) + ' с' : '—'],
   ['Температура обмотки', nf(op.temp, 0) + ' °C (' + m.motorClass + ', предел ' + m.tempLimit + ' °C)'],
   ['До предела по нагреву', op.timeToLimit < Infinity ? nf(op.timeToLimit, 0) + ' мин' : 'не достигается']
@@ -1486,7 +1587,7 @@
   ['I доп. суммарно', nf(c.allow, 1) + ' А'],
   ['Smin по I²t', nf(lastRep.sc.sMin, 1) + ' мм²'],
   ['ΔU раб.', nf(lastRep.drop.pct, 2) + ' %'],
-  ['ΔU пуск', nf(lastRep.dropStart.pct, 1) + ' %']
+  ['ΔU пуск', nf(effectiveDropStart(lastRep).pct, 1) + ' %']
 ])}</table>
 </div>
 </div>
@@ -1647,7 +1748,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       'P₂=' + nf(m.p2, 2) + ' ' + t('кВт') + ', U=' + nf(m.U, 0) + ' ' + t('В') + ', I=' + nf(m.i, 1) + ' ' + t('А'),
       t('Автомат') + ': ' + nf(b.In, 0) + ' ' + t('А') + ' (' + (b.type === 'mccb' ? 'MCCB ' + b.mag + '×' + t('Iн') : 'MCB ' + b.curve) + ')',
       t('Кабель') + ': ' + (c.parallel > 1 ? c.parallel + ' × ' : '') + nf(c.section, 1) + ' ' + t('мм²') + ' ' + (c.material === 'al' ? 'Al' : 'Cu') + ', L=' + nf(c.length, 0) + ' ' + t('м'),
-      'ΔU=' + nf(rep.drop.pct, 2) + ' %, ΔU пуск=' + nf(rep.dropStart.pct, 1) + ' %',
+      'ΔU=' + nf(rep.drop.pct, 2) + ' %, ΔU пуск=' + nf(effectiveDropStart(rep).pct, 1) + ' %',
       t('Пуск') + ': ' + methodLabel(state.startMethod) + ', t=' + (compareData && (compareData.find(x => x.method === state.startMethod) || {}).tStart != null ? nf((compareData.find(x => x.method === state.startMethod) || {}).tStart, 2) + ' ' + t('с') : '—'),
       'Iкз=' + nf(rep.isc != null ? rep.isc : state.isc, 1) + ' ' + t('кА') + ', T обмотки=' + nf(op.temp, 0) + ' °C'
     ];
@@ -1723,14 +1824,14 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   function renderStartPanel(rep) {
     const m = rep.motor;
     const cmp = (compareData || []).find(x => x.method === state.startMethod);
-    const tStart = cmp && cmp.tStart != null ? nf(cmp.tStart, 2) + ' с' : (cmp ? 'не выходит на скорость' : '—');
+    const tStart = cmp && cmp.tStart != null ? nf(cmp.tStart, 2) + ' с' : (cmp ? (cmp.stalled ? 'не выходит на скорость' : tf('не завершён за {d} с', { d: nf(cmp.duration, 0) })) : '—');
     const ratio = cmp ? tf(' / {v}×Iн', { v: nf(cmp.peakI / m.i, 1) }) : '';
     $('#panelStart').innerHTML = `<div class="kv">
-      ${kv('Пусковой ток Iп', nf(m.ist, 1), tf('А ({k}×Iн)', { k: nf(m.kst, 1) }))}
+      ${kv('Пусковой ток Iп', nf(m.ist, m.ist < 10 ? 2 : 1), tf('А ({k}×Iн)', { k: nf(m.ist / m.i, 2) }))}
       ${kv('Пусковой момент Mп', nf(m.mstAbs, 1), tf('Н·м ({k}×Mн)', { k: nf(m.mst, 2) }))}
       ${kv('Максимальный момент', nf(m.mmaxReal.t, 1), tf('Н·м ({k}×Mн)', { k: nf(m.mmaxReal.t / m.mn, 2) }))}
       ${kv('Момент при выбранном пуске', cmp ? nf(cmp.peakT, 0) : '—', cmp ? 'Н·м' : '')}
-      ${kv('Пиковый ток пуска (с линией)', cmp ? nf(cmp.peakI, 0) : '—', cmp ? t('А') + ratio : '')}
+      ${kv('Пиковый ток пуска (с линией)', cmp ? nf(cmp.peakI, m.i < 10 ? 2 : 0) : '—', cmp ? t('А') + ratio : '')}
       ${kv('Разгон', tStart, '')}
       ${kv('Пусковая мощность Sп', nf((m.phases === 3 ? Math.sqrt(3) : 1) * m.U * m.ist / 1000, 1), 'кВ·А')}
       ${kv('Инерция привода J∑', nf(m.j + (+state.jExtra || 0), 4), 'кг·м²')}
@@ -1738,26 +1839,63 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       ${kv('Способ задания', t(m.mode === 'catalog' ? 'каталог АИР' : m.mode === 'current' ? 'по току' : m.mode === 'torque' ? 'по моменту' : 'по мощности'), '')}
     </div>
     <div class="note-line">${t(startAdvice(m))}</div>
-    ${cmp && cmp.tStart == null ? `<div class="note-line bad" style="color:var(--pink)">${t(startDiagnosis(rep, cmp))}</div>` : ''}`;
+    ${cmp && cmp.tStart == null ? `<div class="note-line bad" style="color:var(--pink)">${startDiagnosis(rep, cmp, state.startMethod)}</div>` : ''}`;
     if (I18N.isEn()) I18N.translateDom(document.body);
   }
 
-  function startDiagnosis(rep, cmp) {
+  function startDiagnosis(rep, cmp, method) {
     const m = rep.motor;
-    if (m.catalog && m.phases === 3 && m.connFactor < 0.99) {
-      return 'Причина: схема Y при 380 В для 380/660 снижает момент примерно в 3 раза. Переключите обмотки на Δ и повторите расчёт.';
+    const load = buildCfg().load;
+    const meth = (cmp && cmp.method) || method || state.startMethod;
+    if (m.phases === 3 && m.connFactor < 0.99 && (m.catalog || m.mode === 'catalog')) {
+      return t('Причина: схема Y при 380 В для 380/660 снижает момент примерно в 3 раза. Переключите обмотки на Δ и повторите расчёт.');
     }
-    if (state.loadType === 'constpower') {
-      return 'Причина: постоянная мощность — момент при нулевой скорости стремится к бесконечности. Нужна разгрузка/сцепление или ПЧ с разгрузкой.';
+    if (load.type === 'constpower') {
+      return t('Причина: постоянная мощность — момент при нулевой скорости стремится к бесконечности. Нужна разгрузка/сцепление или ПЧ с разгрузкой.');
     }
-    const load0 = E.loadTorque(m, 0.05 * m.n, buildCfg().load);
-    if (cmp && cmp.peakT < load0) {
-      return 'Причина: пусковой момент меньше момента нагрузки уже на малой скорости. Уменьшите нагрузку, добавьте разгрузку или выберите другой способ пуска.';
+    const stalled = !!(cmp && (cmp.stalled || cmp.tStart == null));
+    if (stalled && meth === 'soft' && cmp) {
+      const limK = Math.max(0.1, +state.sim.iLimit || 3);
+      const limA = limK * m.i;
+      if (cmp.peakI >= limA * 0.95) {
+        const tl = E.loadTorque(m, 0.05 * m.n, load);
+        return tf('Причина: ограничение тока софтстартера {k}×Iн ({a} А) не даёт нужного момента — пик {mq} Н·м при нагрузке {tl} Н·м на малой скорости. Увеличьте ограничение тока или время разгона.', {
+          k: nf(limK, 1), a: nf(limA, limA < 10 ? 2 : 0), mq: nf(cmp.peakT, cmp.peakT < 10 ? 2 : 0), tl: nf(tl, tl < 10 ? 2 : 0)
+        });
+      }
+    }
+    if (stalled && meth === 'vfd' && cmp) {
+      const ramp = Math.max(0.2, +state.sim.tRamp || 6);
+      if (cmp.duration <= ramp + 1) {
+        return tf('Причина: время моделирования {d} с меньше или близко ко времени разгона ПЧ {r} с — увеличьте время моделирования или уменьшите время разгона.', { d: nf(cmp.duration, 0), r: nf(ramp, 1) });
+      }
+      return tf('Причина: ПЧ не разгоняет привод за {d} с — проверьте время разгона {r} с, момент нагрузки и инерцию.', { d: nf(cmp.duration, 0), r: nf(ramp, 1) });
+    }
+    const load0 = E.loadTorque(m, 0.05 * m.n, load);
+    if (cmp && cmp.peakT > 0 && cmp.peakT < load0 * 1.02) {
+      return t('Причина: пусковой момент меньше момента нагрузки уже на малой скорости. Уменьшите нагрузку, добавьте разгрузку или выберите другой способ пуска.');
+    }
+    const dsDiag = effectiveDropStart(rep);
+    if (dsDiag && dsDiag.pct > +state.cable.startDropLimit) {
+      return tf('Причина: просадка напряжения при пуске {p} % выше лимита {lim} % — момент снижается пропорционально U². Увеличьте сечение/число кабелей или сократите линию.', {
+        p: nf(dsDiag.pct, 1), lim: nf(state.cable.startDropLimit, 0)
+      });
     }
     if (+state.loadPct > 100) {
-      return 'Причина: нагрузка выше номинальной; двигатель не дотягивает до рабочей точки. Проверьте запас по моменту.';
+      return t('Причина: нагрузка выше номинальной; двигатель не дотягивает до рабочей точки. Проверьте запас по моменту.');
     }
-    return 'Причина: двигатель не выходит на рабочую скорость. Проверьте момент нагрузки, схему обмоток и способ пуска.';
+    if (cmp && !cmp.stalled && cmp.tStart == null) {
+      const jx = +state.jExtra || 0;
+      if (jx > m.j * 5) {
+        return tf('Причина: пуск не завершён за {d} с (конечная скорость {n} об/мин) — большая инерция нагрузки {j} кг·м² ({r}× J ротора). Увеличьте время моделирования или проверьте J нагрузки.', {
+          d: nf(cmp.duration, 0), n: nf(cmp.nEnd || 0, 0), j: nf(jx, 2), r: nf(jx / Math.max(m.j, 1e-9), 0)
+        });
+      }
+      return tf('Причина: пуск не завершён за {d} с — конечная скорость {n} об/мин. Увеличьте время моделирования или проверьте момент нагрузки, инерцию и способ пуска.', {
+        d: nf(cmp.duration, 0), n: nf(cmp.nEnd || 0, 0)
+      });
+    }
+    return t('Причина: двигатель не выходит на рабочую скорость. Проверьте момент нагрузки, схему обмоток и способ пуска.');
   }
 
   function startAdvice(m) {
@@ -1872,20 +2010,24 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     };
     const b = rep.breaker, s = MC.vtc.get(b.series || state.breakerSeries), In = b.In;
     const curve = b.curve && s.curves.includes(b.curve) ? b.curve : s.curves[0];
-    const mag = s.mag[curve] || [10, 10];
+    const magBase = s.mag[curve] || [10, 10];
+    const magSet = s.type === 'mccb' ? (b.mag || magBase[0]) : undefined;
+    const mag = s.type === 'mccb' ? [magSet, magSet] : magBase;
     const devices = chainDevices(rep);
     const upDevs = devices.slice(1);
     const upColors = [C.violet, C.pink];
-    const Istart = rep.iStart || rep.motor.ist;
-    const cmp = (compareData || []).find(x => x.method === state.startMethod);
+    const cmp = selectedCompare();
+    const Istart = effectiveStartPeak(rep, cmp) || rep.motor.ist;
     const pending = !cmp;
     const hasStart = !!(cmp && cmp.tStart != null);
     const tS = hasStart ? cmp.tStart : null;
     /* Без времени пуска нет и действующего тока: пик вместо Ieq даёт ложный вердикт. */
     const Ieq = hasStart && cmp.ieq ? cmp.ieq : null;
-    const trip = Ieq != null ? MC.vtc.thermalTripTime(s, curve, In, Ieq) : null;
+    const trip = Ieq != null ? MC.vtc.thermalTripTime(s, curve, In, Ieq, magSet) : null;
     const ratio = (trip != null && tS != null && tS > 0) ? trip / tS : null;
-    const level = ratio == null ? null : ratio <= 1 ? 'bad' : ratio <= 2 ? 'warn' : 'ok';
+    const safeLow = !!(hasStart && Ieq != null && trip == null);
+    const level = ratio != null ? (ratio <= 1 ? 'bad' : ratio <= 2 ? 'warn' : 'ok') : (safeLow ? 'ok' : null);
+    const ampN = v => Math.abs(v) < 10 ? nf(v, 2) : Math.abs(v) < 100 ? nf(v, 1) : nf(v, 0);
     const stalled = !!(cmp && cmp.stalled && !hasStart);
     const incomplete = !pending && !hasStart;
     const duration = (cmp && cmp.duration) || 25;
@@ -1926,7 +2068,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     g.textAlign = 'left'; g.fillStyle = C.soft; g.fillText(t('I, А'), W - pad.r - 30, H - 2);
     g.fillText(t('t, с'), pad.l - 44, pad.t - 8);
     // тепловая зона выбранного автомата
-    const pts = MC.vtc.thermalPoints(s, curve, In);
+    const pts = MC.vtc.thermalPoints(s, curve, In, magSet);
     line(pts, C.amber, 2.2);
     g.save(); g.globalAlpha = .10; g.fillStyle = C.amber; g.beginPath();
     pts.forEach((p, i) => { const x = X(p[0]), y = Y(p[1]); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
@@ -1940,15 +2082,17 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       const us = MC.vtc.get(d.series);
       const uc = d.curve && us.curves.includes(d.curve) ? d.curve : us.curves[0];
       const color = upColors[idx] || C.pink;
-      line(MC.vtc.thermalPoints(us, uc, d.In), color, 1.6, idx === 0 ? [6, 4] : [3, 3]);
+      const upMagSet = us.type === 'mccb' && d.mag && d.mag.length ? d.mag[0] : undefined;
+      line(MC.vtc.thermalPoints(us, uc, d.In, upMagSet), color, 1.6, idx === 0 ? [6, 4] : [3, 3]);
       g.save(); g.strokeStyle = color; g.lineWidth = 1; g.globalAlpha = .5; g.setLineDash([2, 3]);
       [d.mag[0] * d.In, d.mag[1] * d.In].forEach(I => { g.beginPath(); g.moveTo(X(I), Y(0.02)); g.lineTo(X(I), Y(100000)); g.stroke(); });
       g.restore();
     });
-    // кабель: адиабатическая стойкость
-    const k = state.cable.insulation === 'xlpe' ? 143 : 115;
-    const S = rep.cable.section;
-    line([[1, k * k * S * S / 1], [100000, k * k * S * S / 100000]], C.blue, 1.4, [2, 4]);
+    // кабель: адиабатическая стойкость t = (k·S·n/I)²
+    const k = (rep.sc && rep.sc.k) || (state.cable.insulation === 'xlpe' ? 143 : 115);
+    const S = rep.cable.section * Math.max(1, rep.cable.parallel || 1);
+    const tWithstand = I => Math.pow(k * S / I, 2);
+    line([[xmin, tWithstand(xmin)], [xmax, tWithstand(xmax)]], C.blue, 1.4, [2, 4]);
     // пуск: точку ставим только при реально завершённом пуске
     const dot = level === 'bad' || incomplete ? C.red : level === 'warn' ? C.amber : C.mint;
     let startTxt = '';
@@ -1964,12 +2108,12 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       }
       if (trip != null) { g.globalAlpha = .55; g.strokeStyle = dot; g.lineWidth = 1; g.setLineDash([2, 2]); g.beginPath(); g.moveTo(X(Ieq), ty); g.lineTo(X(Ieq), Y(Math.max(trip, 0.02))); g.stroke(); g.restore(); g.save(); }
       g.font = '10px ui-monospace, monospace'; g.fillStyle = dot; g.textAlign = 'left';
-      const peakTxt = tf('Iп {i} А · {t} с', { i: nf(Istart, 0), t: nf(tS, 2) });
+      const peakTxt = tf('Iп {i} А · {t} с', { i: ampN(Istart), t: nf(tS, 2) });
       const peakW = g.measureText(peakTxt).width;
       const ptx = X(Istart) + 7 + peakW > W - pad.r ? Math.max(pad.l + 8, X(Istart) - 7 - peakW) : X(Istart) + 7;
       g.fillText(peakTxt, ptx, ty - 10);
       if (eqDiff) {
-        const eqTxt = tf('Iэкв {ieq} А', { ieq: nf(Ieq, 0) });
+        const eqTxt = tf('Iэкв {ieq} А', { ieq: ampN(Ieq) });
         g.fillText(eqTxt, Math.max(pad.l + 8, X(Ieq) - 9 - g.measureText(eqTxt).width), ty - 10);
       }
       if (trip != null) {
@@ -2027,8 +2171,9 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       lx += tw;
     });
     const selBad = b.upstream && !b.okSel;
+    const magOk = b.magTrip > Istart * 1.1;
     let tagTxt, tagCls;
-    if (!rep.checks.breakerMag) { tagTxt = t('отсечка на пуске'); tagCls = 'bad'; }
+    if (!magOk) { tagTxt = t('отсечка на пуске'); tagCls = 'bad'; }
     else if (pending) { tagTxt = t('расчёт пуска…'); tagCls = 'warn'; }
     else if (stalled) { tagTxt = t('пуск не разгоняется'); tagCls = 'bad'; }
     else if (incomplete) { tagTxt = tf('пуск не завершён за {d} с', { d: nf(duration, 0) }); tagCls = 'bad'; }
@@ -2044,9 +2189,11 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     const eqDiffTxt = Ieq != null && Math.abs(Ieq - Istart) / Math.max(Istart, 1) > 0.03;
     const thermTxt = (trip != null && tS != null)
       ? ' ' + (eqDiffTxt
-        ? tf('Тепловая зона: действующий ток пуска {ieq} А (пик {i} А), автомат {tr} с против пуска {ts} с.', { ieq: nf(Ieq, 0), i: nf(Istart, 0), tr: nf(Math.max(trip, 0.02), 2), ts: nf(tS, 2) })
-        : tf('Тепловая зона при {i} А: {tr} с, пуск {ts} с.', { i: nf(Istart, 0), tr: nf(Math.max(trip, 0.02), 2), ts: nf(tS, 2) }))
-      : '';
+        ? tf('Тепловая зона: действующий ток пуска {ieq} А (пик {i} А), автомат {tr} с против пуска {ts} с.', { ieq: ampN(Ieq), i: ampN(Istart), tr: nf(Math.max(trip, 0.02), 2), ts: nf(tS, 2) })
+        : tf('Тепловая зона при {i} А: {tr} с, пуск {ts} с.', { i: ampN(Istart), tr: nf(Math.max(trip, 0.02), 2), ts: nf(tS, 2) }))
+      : safeLow
+        ? ' ' + tf('Тепловая зона: действующий ток пуска {ieq} А ниже порога тепловой защиты автомата — по теплу не отключится.', { ieq: ampN(Ieq) })
+        : '';
     const incompTxt = stalled
       ? ' ' + tf('Тепловая зона не проверена: пуск не разгоняется (конечная скорость {n} об/мин).', { n: nf(cmp && cmp.nEnd, 0) })
       : incomplete
@@ -2054,8 +2201,8 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         : pending ? ' ' + t('Тепловая зона: расчёт пуска…') : '';
     $('#vtcFoot').textContent = tf('Серия {b} {s}, {i} А, {type}. Пик пуска {peak} А; отсечка {mag} А.{sel}', {
       b: s.brand, s: s.series, i: In,
-      type: s.type === 'mccb' ? 'MCCB' : tf('кривая {c}', { c: curve }),
-      peak: nf(Istart, 0), mag: nf(b.magTrip, 0), sel: selTxt
+      type: s.type === 'mccb' ? 'MCCB · ' + tf('Уставка {c}', { c: curve }) : tf('кривая {c}', { c: curve }),
+      peak: ampN(Istart), mag: nf(b.magTrip, 0), sel: selTxt
     }) + bandTxt + thermTxt + incompTxt;
     fillChartTable('dataVTC', [t('I, А'), t('I/Iн'), t('t, с')], pts.map(p => [nf(p[0], 0), nf(p[0] / In, 2), nf(p[1], 3)]));
     renderChainTable(rep);
@@ -2065,13 +2212,14 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   function renderProtectPanel(rep) {
     const m = rep.motor;
     const b = rep.breaker, r = rep.relay, c = rep.contactor, f = rep.fuse;
-    const ok = rep.checks.breakerCurrent && rep.checks.breakerCable && rep.checks.breakerMag;
+    const magOk = effectiveBreakerMagOk(rep);
+    const ok = rep.checks.breakerCurrent && rep.checks.breakerCable && magOk;
     $('#tagProtect').textContent = ok ? 'согласовано' : 'проверить';
     $('#tagProtect').className = 'panel-tag ' + (ok ? 'ok' : 'bad');
     $('#panelProtect').innerHTML = `<div class="kv">
       ${kv('Автоматический выключатель', nf(b.In, 0), t('А') + ' · ' + (m.phases === 1 ? '1P · ' : '') + (b.type === 'mccb' ? 'MCCB · ' + b.mag + '×' + t('Iн') : 'MCB · ' + tf('кривая {c}', { c: b.curve })))}
       ${kv('Ток отсечки (мин.)', nf(b.magTrip, 0), tf('А  ({k}×Iн)', { k: b.mag }))}
-      ${kv('Расчётный ток пуска', nf(rep.iStart, 0), 'А · ' + methodShort(state.startMethod), !rep.checks.breakerMag ? 'bad' : '')}
+      ${kv('Расчётный ток пуска', nf(effectiveStartPeak(rep), effectiveStartPeak(rep) < 10 ? 2 : effectiveStartPeak(rep) < 100 ? 1 : 0), 'А · ' + methodShort(state.startMethod), !magOk ? 'bad' : '')}
       ${kv('Отключающая способность', nf(b.icu, 0), 'кА')}
       ${kv('Селективность', chainPairs(rep).length ? chainDevices(rep).map(d => nf(d.In, 0)).join(' → ') + ' ' + t('А') : 'не задана', chainPairs(rep).length ? (b.okSel ? 'обеспечена' : 'недостаточна') : '', b.upstream && !b.okSel ? 'bad' : '')}
       ${kv('Тепловое реле', nf(r.lo, r.lo % 1 ? 1 : 0) + '…' + nf(r.hi, r.hi % 1 ? 1 : 0), 'А · уставка ' + nf(r.set, 1))}
@@ -2085,9 +2233,11 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   function renderCablePanel(rep) {
     const c = rep.cable;
     const d = rep.drop;
+    const dsEff = effectiveDropStart(rep);
+    const dropStartOk = effectiveStartDropOk(rep);
     const multi = c.parallel > 1;
     const lineLoss = (rep.motor.phases === 3 ? 3 : 2) * rep.op.I * rep.op.I * d.R;
-    const ok = rep.checks.cable && rep.checks.drop && rep.checks.startDrop;
+    const ok = rep.checks.cable && rep.checks.drop && dropStartOk;
     $('#tagCable').textContent = ok ? 'норма' : 'проверить';
     $('#tagCable').className = 'panel-tag ' + (ok ? 'ok' : 'bad');
     $('#panelCable').innerHTML = `<div class="kv">
@@ -2097,7 +2247,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       ${kv('Суммарный допустимый', nf(c.allow, 1), tf('А  (k = {k})', { k: nf(c.k, 2) }))}
       ${kv('Нагруженных жил', c.loaded, c.loaded === 2 ? 'L + N' : '3 фазы')}
       ${kv('Падение напряжения', nf(d.pct, 2), '% · ' + nf(d.dU, 1) + ' В', d.pct > +state.dropLimit ? 'bad' : 'accent')}
-      ${kv('Просадка при пуске', nf(rep.dropStart.pct, 1), '%', !rep.checks.startDrop ? 'bad' : rep.dropStart.pct > 10 ? 'warn' : '')}
+      ${kv('Просадка при пуске', nf(dsEff.pct, 1), '%', !dropStartOk ? 'bad' : dsEff.pct > 10 ? 'warn' : '')}
       ${kv('Потери в линии', nf(lineLoss, 0), 'Вт')}
       ${kv('Эквивалентное R', nf(d.R, 4), 'Ом')}
       ${kv('Эквивалентное X', nf(d.X, 4), 'Ом')}
@@ -2107,6 +2257,8 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   function renderThermal(rep) {
     const m = rep.motor, op = rep.op;
     if (!$('#thermalTag')) return;
+    const v = rep.voltage;
+    const effTemp = v && v.tempUnbalance != null ? v.tempUnbalance : op.temp;
     const warm = op.tempStart > m.tempAmbient + 0.5;
     $('#thermalTag').textContent = warm ? 'горячий' : 'холодный';
     $('#thermalTag').className = 'panel-tag ' + (warm ? 'warn' : 'ok');
@@ -2115,13 +2267,15 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     const cycTxt = cyc
       ? ' · цикл: пик <b>' + nf(cyc.Tpeak, 0) + ' °C</b> (' + (cyc.ok ? 'запас ' + nf(m.tempLimit - cyc.Tpeak, 0) + ' °C' : 'выше предела') + ')'
       : '';
-    $('#thermalFoot').innerHTML = 'Начальная <b>' + nf(op.tempStart || m.tempAmbient, 0) + ' °C</b> · установившаяся <b>' + nf(op.temp, 0) + ' °C</b> · предел ' + m.tempLimit + ' °C · ' + lim +
+    $('#thermalFoot').innerHTML = 'Начальная <b>' + nf(op.tempStart || m.tempAmbient, 0) + ' °C</b> · установившаяся <b>' + nf(effTemp, 0) + ' °C</b> · предел ' + m.tempLimit + ' °C · ' + lim +
       '. Класс ' + m.overloadClass + ' · пусков/час ' + m.startsPerHour + ' · охлаждение ' + m.coolTau + ' мин.' + cycTxt;
   }
 
   function renderPoint(rep) {
     const op = rep.op;
     const m = rep.motor;
+    const vv = rep.voltage;
+    const effTemp = vv && vv.tempUnbalance != null ? vv.tempUnbalance : op.temp;
     const loadClass = op.loadPct > 105 ? 'bad' : op.loadPct > 95 ? 'warn' : 'accent';
     const items = [
       ['Момент', nf(op.T, 1), 'Н·м', ''],
@@ -2144,14 +2298,19 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         <span>0 %</span><span>нагрузка по моменту: <b style="color:var(--text)">${nf(op.loadPct, 0)} %</b></span><span>150 %</span>
       </div>
       <div class="gauge-legend" style="margin-top:7px">
-        <span>нагрев обмотки <b style="color:var(--text)">${nf(op.temp, 0)} °C</b></span>
+        <span>нагрев обмотки <b style="color:var(--text)">${nf(effTemp, 0)} °C</b></span>
         <span>предел класса ${m.motorClass}: ${m.tempLimit} °C</span>
-        <span>${op.timeToLimit < Infinity ? `<b style="color:var(--pink)">до предела ≈ ${nf(op.timeToLimit, 0)} мин</b>` : `<b style="color:var(--mint)">запас ${nf(m.tempLimit - op.temp, 0)} °C</b>`}</span>
+        <span>${effTemp > m.tempLimit ? `<b style="color:var(--pink)">выше предела на ${nf(effTemp - m.tempLimit, 0)} °C</b>` : op.timeToLimit < Infinity ? `<b style="color:var(--pink)">до предела ≈ ${nf(op.timeToLimit, 0)} мин</b>` : `<b style="color:var(--mint)">запас ${nf(m.tempLimit - effTemp, 0)} °C</b>`}</span>
       </div>`;
   }
 
   function renderWarnings(rep) {
     const m = rep.motor, c = rep.cable, op = rep.op, ch = rep.checks;
+    const v = rep.voltage;
+    const effTemp = v && v.tempUnbalance != null ? v.tempUnbalance : op.temp;
+    const dsEff = effectiveDropStart(rep);
+    const startDropOk = effectiveStartDropOk(rep);
+    const magOkEff = effectiveBreakerMagOk(rep);
     const w = [];
     const add = (kind, text) => w.push({ kind, text });
     if (m.phases === 1) {
@@ -2183,7 +2342,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     if (+c.length > 200) add('warn', tf('Линия {l} м — длинная. Проверьте падение напряжения и просадку при пуске; при необходимости увеличьте сечение, число кабелей или сократите линию.', { l: nf(c.length, 0) }));
     if (ch.cable) add('ok', `Сечение <b>${csec}</b> обеспечивает суммарный ток ${nf(c.allow, 1)} А ≥ ${nf(m.i, 1)} А с учётом поправок.`);
     else add('bad', `Сечение ${csec} недостаточно: суммарный допустимый ток ${nf(c.allow, 1)} А < ${nf(m.i, 1)} А. Увеличьте сечение, число кабелей или измените условия прокладки.`);
-    if (c.dropLimited) add('warn', `Сечение увеличено относительно минимального по нагреву — с учётом ΔU (${nf(rep.drop.pct, 2)} % в работе, ${nf(rep.dropStart.pct, 1)} % при пуске).`);
+    if (c.dropLimited) add('warn', `Сечение увеличено относительно минимального по нагреву — с учётом ΔU (${nf(rep.drop.pct, 2)} % в работе, ${nf(dsEff.pct, 1)} % при пуске).`);
 
     if (ch.drop) add('ok', `Падение напряжения ${nf(rep.drop.pct, 2)} % не превышает лимит ${nf(state.dropLimit, 1)} %.`);
     else add('warn', `Падение напряжения ${nf(rep.drop.pct, 2)} % выше лимита ${nf(state.dropLimit, 1)} %. Увеличьте сечение или сократите линию.`);
@@ -2192,8 +2351,12 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     if (!ch.breakerCable) add('bad', `Номинал автомата ${nf(rep.breaker.In, 0)} А превышает допустимый ток кабеля ${nf(c.allow, 1)} А.`);
     if (!ch.breakerCurrent) add('bad', `Номинал автомата ${nf(rep.breaker.In, 0)} А ниже рабочего тока ${nf(m.i, 1)} А.`);
 
-    if (ch.breakerMag) add('ok', `Отсечка автомата (${nf(rep.breaker.magTrip, 0)} А) выше расчётного пускового тока ${nf(rep.iStart, 0)} А для способа «${methodLabel(state.startMethod)}» — ложных срабатываний не будет.`);
-    else add('bad', tf('Отсечка {m} А может сработать при пуске: расчётный ток для способа «{meth}» — {i} А. ', { m: nf(rep.breaker.magTrip, 0), meth: t(methodLabel(state.startMethod)), i: nf(rep.iStart, 0) }) + t(state.curve === 'D' ? 'Даже кривая D не покрывает этот ток — увеличьте номинал или примените MCCB с регулируемой отсечкой.' : 'Выберите кривую D (10–20·Iн), софтстартер/ПЧ или аппарат с регулируемой отсечкой.'));
+    const startPeakEff = effectiveStartPeak(rep);
+    const ampEff = v => nf(v, v < 10 ? 2 : v < 100 ? 1 : 0);
+    if (magOkEff) add('ok', tf('Отсечка автомата ({m} А) выше пика пуска {i} А для способа «{meth}» — ложных срабатываний не будет.', {
+      m: ampEff(rep.breaker.magTrip), i: ampEff(startPeakEff), meth: t(methodLabel(state.startMethod))
+    }));
+    else add('bad', tf('Отсечка {m} А может сработать при пуске: пик для способа «{meth}» — {i} А. ', { m: ampEff(rep.breaker.magTrip), meth: t(methodLabel(state.startMethod)), i: ampEff(startPeakEff) }) + t(state.curve === 'D' ? 'Даже кривая D не покрывает этот ток — увеличьте номинал или примените MCCB с регулируемой отсечкой.' : 'Выберите кривую D (10–20·Iн), софтстартер/ПЧ или аппарат с регулируемой отсечкой.'));
 
     /* тепловая часть ВТХ: пуск может уложиться в отсечку, но не в тепловую зону */
     const th = thermalStart(rep);
@@ -2214,9 +2377,16 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         tr: nf(Math.max(th.trip, 0.02), 2), ts: nf(th.tStart, 2), k: nf(th.ratio, 2)
       }) + eqNote);
     } else if (th.level === 'ok') {
-      add('ok', tf('Пуск укладывается в тепловую зону: автомат отключится за {tr} с, пуск — {ts} с (запас {k}×).', {
-        tr: nf(Math.max(th.trip, 0.02), 2), ts: nf(th.tStart, 2), k: nf(th.ratio, 2)
-      }) + eqNote);
+      if (th.safeLow) {
+        add('ok', tf('Ток пуска {i} А ниже порога тепловой защиты автомата ({p} А) — по теплу не отключится.', {
+          i: nf(th.Ieq, th.Ieq < 10 ? 2 : th.Ieq < 100 ? 1 : 0),
+          p: nf(1.05 * th.In, th.In < 10 ? 1 : 0)
+        }));
+      } else {
+        add('ok', tf('Пуск укладывается в тепловую зону: автомат отключится за {tr} с, пуск — {ts} с (запас {k}×).', {
+          tr: nf(Math.max(th.trip, 0.02), 2), ts: nf(th.tStart, 2), k: nf(th.ratio, 2)
+        }) + eqNote);
+      }
     }
     if (th.duty && !th.duty.ok) {
       add('warn', tf('{n} пусков/час: эквивалентный ток {ieq} А держится почти постоянно, автомат отключится по теплу за {t} с. Нужен аппарат с тепловой регулировкой или пауза между пусками.', {
@@ -2262,7 +2432,6 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     if (ch.breakerIcu) add('ok', `Отключающая способность ${nf(rep.breaker.icu, 0)} кА достаточна для тока КЗ ${nf(iscEff, 1)} кА.`);
     else add('bad', `Ток КЗ ${nf(iscEff, 1)} кА превышает отключающую способность ${nf(rep.breaker.icu, 0)} кА. Нужен аппарат с большей Icu.`);
 
-    const v = rep.voltage;
     if (v) {
       if (Math.abs(v.terminalDevPct) > 10) {
         add('bad', tf('Напряжение на зажимах {u} В отличается от номинала {n} В на {d} % — более ±10 %. Момент двигателя зависит от U²; проверьте сеть и сечение кабеля.', {
@@ -2294,8 +2463,14 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       }));
     }
 
-    if (ch.sc) add('ok', `Кабель термически стоек к I²t при КЗ (Smin ≈ ${nf(rep.sc.sMin, 1)} мм² ≤ ${nf(c.section, 1)} мм²).`);
-    else add('warn', `По условию I²t при КЗ требуется ≈ ${nf(rep.sc.sMin, 1)} мм² (принято ${nf(c.section, 1)} мм²). Проверьте токоограничение автомата.`);
+    const cArea = c.section * Math.max(1, c.parallel || 1);
+    const cAreaTxt = (c.parallel > 1 ? c.parallel + ' × ' : '') + nf(c.section, 1);
+    if (ch.sc) add('ok', tf('Кабель термически стоек к I²t при КЗ (Smin ≈ {s} мм² ≤ {a} мм², {c}).', {
+      s: nf(rep.sc.sMin, 1), a: nf(cArea, 1), c: cAreaTxt
+    }));
+    else add('warn', tf('По условию I²t при КЗ требуется ≈ {s} мм² (принято {a} мм², {c}). Проверьте токоограничение автомата.', {
+      s: nf(rep.sc.sMin, 1), a: nf(cArea, 1), c: cAreaTxt
+    }));
 
     if (ch.contactor) add('ok', `Контактор ${nf(rep.contactor.i, 0)} А / ${nf(rep.contactor.kw, 1)} кВт подходит для категории AC-3.`);
     else add('bad', `Контактор ${nf(rep.contactor.i, 0)} А / ${nf(rep.contactor.kw, 1)} кВт недостаточен для ${nf(m.p2, 0)} кВт — выберите аппарат выше.`);
@@ -2313,13 +2488,22 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
         add('warn', `Напряжение на фазной обмотке ${nf(uPhase, 0)} В отличается от номинала ${winding} В более чем на 10 %. Проверьте схему соединения.`);
       }
     }
-    if (!ch.startDrop) add('bad', `Просадка напряжения при пуске ${nf(rep.dropStart.pct, 1)} % выше лимита ${nf(c.startDropLimit, 0)} % — на двигателе остаётся ${nf(rep.motor.U - rep.dropStart.dU, 0)} В. Увеличьте сечение/число кабелей, сократите линию или примените плавный пуск.`);
-    else if (rep.dropStart.pct > 10) add('warn', `Просадка напряжения при пуске ${nf(rep.dropStart.pct, 1)} % — двигатель запустится, но момент снизится примерно на ${nf((1 - Math.pow(1 - rep.dropStart.pct / 100, 2)) * 100, 0)} %.`);
-    if (op.temp > m.tempLimit) add('bad', `Расчётная температура обмотки ${nf(op.temp, 0)} °C выше предела класса ${m.motorClass} (${m.tempLimit} °C). До предела ≈ ${nf(op.timeToLimit, 0)} мин; снизьте нагрузку.`);
-    else if (op.temp > m.tempLimit - 25) add('warn', `Расчётная температура обмотки ${nf(op.temp, 0)} °C — близко к пределу класса ${m.motorClass} (${m.tempLimit} °C).`);
+    if (!startDropOk) add('bad', `Просадка напряжения при пуске ${nf(dsEff.pct, 1)} % выше лимита ${nf(c.startDropLimit, 0)} % — на двигателе остаётся ${nf(rep.motor.U - dsEff.dU, 0)} В. Увеличьте сечение/число кабелей, сократите линию или примените плавный пуск.`);
+    else if (dsEff.pct > 10) add('warn', `Просадка напряжения при пуске ${nf(dsEff.pct, 1)} % — двигатель запустится, но момент снизится примерно на ${nf((1 - Math.pow(1 - dsEff.pct / 100, 2)) * 100, 0)} %.`);
+    if (effTemp > m.tempLimit) add('bad', tf('Расчётная температура обмотки {t} °C выше предела класса {c} ({lim} °C){u}. Снизьте нагрузку или выровняйте фазы.', {
+      t: nf(effTemp, 0), c: m.motorClass, lim: m.tempLimit,
+      u: v && v.unbalance > 0 ? tf(' (с учётом несимметрии {u} %)', { u: nf(v.unbalance, 1) }) : ''
+    }));
+    else if (effTemp > m.tempLimit - 25) add('warn', tf('Расчётная температура обмотки {t} °C — близко к пределу класса {c} ({lim} °C){u}.', {
+      t: nf(effTemp, 0), c: m.motorClass, lim: m.tempLimit,
+      u: v && v.unbalance > 0 ? tf(' (с учётом несимметрии {u} %)', { u: nf(v.unbalance, 1) }) : ''
+    }));
     if (state.freq !== 50 && m.catalog) add('warn', `Каталожные данные приведены для 50 Гц. Для 60 Гц скорость и скольжение пересчитаны приближённо — уточните паспорт.`);
     if (m.p2 > 315) add('warn', `Мощность ${nf(m.p2, 0)} кВт выше верхней границы базы (315 кВт) — параметры экстраполированы, проверьте по паспорту.`);
-    if (rep.breaker.type !== state.breakerType) add('warn', `Для тока ${nf(m.i, 1)} А применён MCCB: модульные MCB ограничены 125 А. В расчёте использован MCCB с уставкой ${rep.breaker.mag}×Iн.`);
+    if (breakerAutoChange) add('warn', tf('Для тока {i} А автоматически выбран {t}: {s} {in} А, уставка {mag}×Iн. Модульные MCB в базе ограничены 63 А.', {
+      i: nf(m.i, 1), t: breakerAutoChange.to.toUpperCase(),
+      s: rep.breaker.brand + ' ' + rep.breaker.seriesName, in: nf(rep.breaker.In, 0), mag: rep.breaker.mag
+    }));
     if (m.mode === 'torque' && m.n >= m.ns * 0.999) add('warn', `Заданная скорость ${nf(m.n, 0)} об/мин не ниже синхронной ${nf(m.ns, 0)} об/мин. В двигательном режиме момент на такой скорости не развивается — проверьте исходные данные.`);
 
     const warningTarget = text => {
@@ -2349,23 +2533,58 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   function updateSideStatuses(rep) {
     const chk = buildChecks(rep);
     const by = k => chk.find(x => x.key === k);
-    const worst = keys => {
-      const items = keys.map(by).filter(Boolean);
-      if (items.some(x => !x.ok && x.severity === 'bad')) return 'bad';
-      if (items.some(x => !x.ok)) return 'warn';
-      return 'ok';
-    };
-    const set = (id, level) => {
+    const set = (key, id, level, text) => {
       const el = document.getElementById(id);
       if (!el) return;
       el.textContent = level === 'ok' ? '✓' : level === 'warn' ? '!' : '×';
-      el.className = 'side-status ' + level;
+      el.className = 'side-status ' + level + (text ? ' has-tip' : '');
+      el.dataset.tipText = text || '';
+      el.setAttribute('aria-label', t(SIDE_SECTION_NAMES[key]) + ': ' + (text || ''));
+      if (text) el.setAttribute('tabindex', '0'); else el.removeAttribute('tabindex');
     };
-    set('sideStatusNet', worst(['voltage', 'unbalance']));
-    set('sideStatusMotor', worst(['temp', 'stability']));
-    set('sideStatusLoad', rep.op.stalled ? 'bad' : (!rep.checks.overload ? 'warn' : 'ok'));
-    set('sideStatusCable', worst(['cable', 'drop', 'startDrop', 'sc']));
-    set('sideStatusProtect', worst(['breakerCurrent', 'breakerCable', 'breakerMag', 'icu', 'thermal', 'duty', 'contactor', 'selectivity']));
+    const fromChecks = (key, id, keys, okText) => {
+      const items = keys.map(by).filter(Boolean);
+      const failed = items.filter(x => !x.ok);
+      const bad = failed.some(x => x.severity === 'bad');
+      const level = bad ? 'bad' : failed.length ? 'warn' : 'ok';
+      const text = failed.length
+        ? tf('Не выполнено: {list}', { list: failed.map(x => x.label).join('; ') })
+        : okText;
+      set(key, id, level, text);
+    };
+    const v = rep.voltage;
+    fromChecks('net', 'sideStatusNet', ['voltage', 'unbalance'],
+      v ? tf('Сеть в норме: U на зажимах {u} В, несимметрия {k} %.', { u: nf(v.terminalU, 0), k: nf(v.unbalance, 1) }) : '');
+    const effTemp = v && v.tempUnbalance != null ? v.tempUnbalance : rep.op.temp;
+    fromChecks('motor', 'sideStatusMotor', ['temp', 'stability'],
+      tf('Двигатель в норме: температура обмотки {t} °C (предел {lim} °C), рабочая точка устойчива.', {
+        t: nf(effTemp, 0), lim: rep.motor.tempLimit
+      }));
+    let loadLevel, loadText;
+    if (rep.op.stalled) {
+      loadLevel = 'bad';
+      loadText = tf('Двигатель не развивает момент: нагрузка {p} % выше опрокидывающего момента. Привод остановится.', { p: nf(rep.op.loadPct, 0) });
+    } else if (!rep.checks.overload) {
+      loadLevel = 'warn';
+      loadText = tf('Перегрузка {p} %: мощность на валу {x} кВт выше номинала {n} кВт.', {
+        p: nf(rep.op.loadPct, 0), x: nf(rep.op.p2, 2), n: nf(rep.motor.p2, 2)
+      });
+    } else {
+      loadLevel = 'ok';
+      loadText = tf('Рабочая точка устойчива: нагрузка {p} % Mн, запас по моменту {z} % от Mн.', {
+        p: nf(rep.op.loadPct, 0), z: nf((rep.motor.mmaxReal.t - rep.op.T) / rep.motor.mn * 100, 0)
+      });
+    }
+    set('load', 'sideStatusLoad', loadLevel, loadText);
+    const dsSide = effectiveDropStart(rep);
+    fromChecks('cable', 'sideStatusCable', ['cable', 'drop', 'startDrop', 'sc'],
+      tf('Кабель в норме: {s} мм², ΔU {du} %, просадка при пуске {ds} %.', {
+        s: nf(rep.cable.section, 1), du: nf(rep.drop.pct, 2), ds: nf(dsSide ? dsSide.pct : rep.dropStart.pct, 1)
+      }));
+    fromChecks('protect', 'sideStatusProtect', ['breakerCurrent', 'breakerCable', 'breakerMag', 'icu', 'thermal', 'duty', 'contactor', 'selectivity'],
+      tf('Защита согласована: автомат {i} А, отсечка {m} А, Icu {icu} кА.', {
+        i: nf(rep.breaker.In, 0), m: nf(rep.breaker.magTrip, 0), icu: nf(rep.breaker.icu, 0)
+      }));
   }
 
   /* ---------- графики расчёта ---------- */
@@ -2396,11 +2615,12 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       { name: t('M двигателя'), color: C.mint, data: tEm, width: 2.2 },
       { name: t('M нагрузки'), color: C.amber, data: tLoad, width: 1.8, dash: [5, 4] }
     ]);
+    const ct = MC.getChartTheme ? MC.getChartTheme() : null;
     charts.torque.setOptions({
       markerX: rep.op.T, markerPoint: { x: rep.op.T, y: rep.op.n, color: C.mint },
       xRange: [0, maxM * 1.05], minY: 0, maxY: m.ns,
       xLabel: t('M, Н·м'), yLabel: t('n, об/мин'),
-      vLines: [{ x: m.mn, color: 'rgba(255,255,255,0.22)', label: t('Mн') }]
+      vLines: [{ x: m.mn, color: ct ? ct.gridStrong : 'rgba(255,255,255,0.22)', labelColor: ct ? ct.refText : undefined, label: t('Mн') }]
     });
     const tfoot = document.querySelector('[data-chart-panel="torque"] .panel-foot');
     if (tfoot) tfoot.textContent = tf('Кривая M(n) при U = {u} В (с учётом кабеля): по горизонтали момент, по вертикали скорость. Mmax в таблице — при номинальном напряжении.', { u: nf(rep.op.U, 0) });
@@ -2465,8 +2685,10 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     $('#cableTable').innerHTML = `<table>
       <thead><tr><th>Сечение, мм²</th><th class="num">I на кабель</th><th class="num">I суммарно</th><th class="num">ΔU, %</th><th>Оценка</th></tr></thead>
       <tbody>${rows}</tbody></table>`;
-    $('#cableFoot').textContent = `Выбрано ${c.parallel > 1 ? c.parallel + ' × ' : ''}${nf(c.section, 1)} мм² (${c.material === 'al' ? 'алюминий' : 'медь'}), PE ${c.parallel > 1 ? c.parallel + ' × ' : ''}${nf(c.pe, 1)} мм². Поправки: температура ×${nf(c.kTemp, 2)}, группировка ×${nf(c.kGroup, 2)}, способ ×${nf(c.kMethod, 2)}, изоляция ×${nf(c.kIns, 2)}, параллельность ×${nf(c.kPar, 2)}. Просадка при пуске ${nf(rep.dropStart.pct, 1)} %.`;
-    const cableOk = rep.checks.cable && rep.checks.drop && rep.checks.startDrop;
+    const dsEffTab = effectiveDropStart(rep);
+    const dropStartOkTab = effectiveStartDropOk(rep);
+    $('#cableFoot').textContent = `Выбрано ${c.parallel > 1 ? c.parallel + ' × ' : ''}${nf(c.section, 1)} мм² (${c.material === 'al' ? 'алюминий' : 'медь'}), PE ${c.parallel > 1 ? c.parallel + ' × ' : ''}${nf(c.pe, 1)} мм². Поправки: температура ×${nf(c.kTemp, 2)}, группировка ×${nf(c.kGroup, 2)}, способ ×${nf(c.kMethod, 2)}, изоляция ×${nf(c.kIns, 2)}, параллельность ×${nf(c.kPar, 2)}. Просадка при пуске ${nf(dsEffTab.pct, 1)} %.`;
+    const cableOk = rep.checks.cable && rep.checks.drop && dropStartOkTab;
     $('#cableTag2').textContent = cableOk ? 'ок' : 'проверить';
     $('#cableTag2').className = 'panel-tag ' + (cableOk ? 'ok' : 'bad');
 
@@ -2479,8 +2701,8 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       <tbody>
         <tr><td>Автомат</td><td class="num">${nu(b.In, 0, 'А')}, ${b.type === 'mccb' ? 'MCCB ' + b.mag + '×' + t('Iн') : tf('кривая {c}', { c: b.curve })}</td><td>${rep.checks.breakerCurrent && rep.checks.breakerCable ? '<span class="badge ok">ок</span>' : '<span class="badge bad">нет</span>'}</td></tr>
         <tr><td>Селективность</td><td class="num">${chainSet ? chainAll + ' ' + t('А') + (rep.breaker.chain && rep.breaker.chain.limit ? ' · ' + tf('до {lim} А', { lim: nf(rep.breaker.chain.limit, 0) }) : '') : 'не задана'}</td><td>${rep.checks.breakerSel ? (rep.breaker.chain && !rep.breaker.chain.limitOk ? '<span class="badge warn">частичная</span>' : '<span class="badge ok">ок</span>') : '<span class="badge warn">проверить</span>'}</td></tr>
-        <tr><td>Отсечка</td><td class="num">${nf(b.magTrip, 0)} А</td><td>${rep.checks.breakerMag ? '<span class="badge ok">ок</span>' : '<span class="badge bad">ложный пуск</span>'}</td></tr>
-        <tr><td>Тепловая зона</td><td class="num">${th.trip != null ? tf('{tr} с / пуск {ts} с', { tr: nf(Math.max(th.trip, 0.02), 2), ts: th.tStart != null ? nf(th.tStart, 2) : '?' }) + (th.Ieq && th.Istart && Math.abs(th.Ieq - th.Istart) / Math.max(th.Istart, 1) > 0.03 ? ' · ' + tf('экв. {ieq} А', { ieq: nf(th.Ieq, 0) }) : '') : '—'}</td><td>${th.level === 'bad' ? '<span class="badge bad">расход</span>' : th.level === 'warn' ? '<span class="badge warn">граница</span>' : th.level === 'ok' ? '<span class="badge ok">ок</span>' : '—'}</td></tr>
+        <tr><td>Отсечка</td><td class="num">${nf(b.magTrip, 0)} А</td><td>${effectiveBreakerMagOk(rep) ? '<span class="badge ok">ок</span>' : '<span class="badge bad">ложный пуск</span>'}</td></tr>
+        <tr><td>Тепловая зона</td><td class="num">${th.trip != null ? tf('{tr} с / пуск {ts} с', { tr: nf(Math.max(th.trip, 0.02), 2), ts: th.tStart != null ? nf(th.tStart, 2) : '?' }) + (th.Ieq && th.Istart && Math.abs(th.Ieq - th.Istart) / Math.max(th.Istart, 1) > 0.03 ? ' · ' + tf('экв. {ieq} А', { ieq: nf(th.Ieq, th.Ieq < 10 ? 2 : th.Ieq < 100 ? 1 : 0) }) : '') : th.safeLow ? tf('вне тепловой зоны · Iэкв {ieq} А', { ieq: nf(th.Ieq, th.Ieq < 10 ? 2 : th.Ieq < 100 ? 1 : 0) }) : '—'}</td><td>${th.level === 'bad' ? '<span class="badge bad">расход</span>' : th.level === 'warn' ? '<span class="badge warn">граница</span>' : th.level === 'ok' ? '<span class="badge ok">ок</span>' : '—'}</td></tr>
         <tr><td>Ток КЗ</td><td class="num">${nf(rep.isc != null ? rep.isc : state.isc, 1)} кА${rep.iscSource === 'calc' ? ' · ' + t('расчёт по сети') : ''}</td><td>${rep.checks.breakerIcu ? '<span class="badge ok">ок</span>' : '<span class="badge bad">Icu мало</span>'}</td></tr>
         <tr><td>Icu</td><td class="num">${nf(b.icu, 0)} кА</td><td>${rep.checks.breakerIcu ? '<span class="badge ok">ок</span>' : '<span class="badge bad">мало</span>'}</td></tr>
         <tr><td>Тепловое реле</td><td class="num">${nf(r.lo, r.lo % 1 ? 1 : 0)}…${nf(r.hi, r.hi % 1 ? 1 : 0)} А</td><td><span class="badge ok">уставка ${nf(r.set, 1)} А</span></td></tr>
@@ -2508,12 +2730,13 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     const m = rep.motor;
     return [
       m.p2.toFixed(3), m.i.toFixed(3), m.n.toFixed(1), m.mn.toFixed(2),
-      m.mst.toFixed(3), m.mmax.toFixed(3), m.mmaxReal.t.toFixed(2), m.j.toFixed(4),
-      m.U.toFixed(1), m.phases, m.conn, (m.connFactor || 1).toFixed(3), m.sn.toFixed(5), m.f,
+      m.mst.toFixed(3), m.mmax.toFixed(3), m.mmaxReal.t.toFixed(2), m.j.toFixed(4), m.kst.toFixed(3),
+      m.U.toFixed(1), m.phases, m.conn, (m.connFactor || 1).toFixed(4), m.sn.toFixed(5), m.f,
       state.startMethod, state.loadType, state.loadPct, state.loadUnload, state.loadRelease,
       JSON.stringify(state.loadCurve), state.sim.tSwitch, state.sim.tRamp, state.sim.uStart, state.sim.iLimit,
-      +state.jExtra || 0,
-      rep.cable.section, rep.cable.parallel, rep.cable.length
+      Math.max(2, +state.sim.duration || 20), +state.jExtra || 0,
+      rep.cable.section, rep.cable.parallel, rep.cable.length,
+      rep.cable.material, rep.cable.insulation, state.cable.standard
     ].join('|');
   }
 
@@ -2525,6 +2748,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       renderCompare();
       renderThermal(lastRep);
       renderSimAnalysis(lastRep);
+      updateSideStatuses(lastRep);
       if (document.querySelector('[data-panel="calc"]').classList.contains('active') || document.querySelector('[data-panel="start"]').classList.contains('active')) renderStartPanel(lastRep);
       return;
     }
@@ -2536,15 +2760,20 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
           renderCompare();
           renderThermal(lastRep);
           renderSimAnalysis(lastRep);
+          updateSideStatuses(lastRep);
           if (document.querySelector('[data-panel="calc"]').classList.contains('active') || document.querySelector('[data-panel="start"]').classList.contains('active')) renderStartPanel(lastRep);
           return;
         }
         compareData = S.compare(lastRep.motor, Object.assign(simCfg(), { cable: lastRep.cable }));
         lastCompareKey = key;
+        renderCablePanel(lastRep);
+        renderProtectPanel(lastRep);
+        decorateTips();
         renderCompare();
         /* вердикт по тепловой зоне зависит от длительности пуска — пересчитать */
         renderVerdict(lastRep);
         renderWarnings(lastRep);
+        updateSideStatuses(lastRep);
         renderThermal(lastRep);
         renderSimAnalysis(lastRep);
         if (document.querySelector('[data-panel="cable"]').classList.contains('active')) {
@@ -2559,14 +2788,15 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
   function renderCompare() {
     if (!compareData) return;
     const m = lastRep.motor;
+    const fmtA = v => Math.abs(v) < 10 ? nf(v, 2) : Math.abs(v) < 100 ? nf(v, 1) : nf(v, 0);
     const rows = compareData.map(x => {
       const active = x.method === state.startMethod;
       const ok = x.tStart != null;
       return `<tr class="${active ? 'selected' : ''}">
         <td>${methodLabel(x.method)}</td>
         <td class="num">${ok ? nf(x.tStart, 2) : '—'}</td>
-        <td class="num">${nf(x.peakI, 0)} <span style="color:var(--muted-2)">(${nf(x.peakI / m.i, 1)}×)</span></td>
-        <td class="num">${nf(x.peakT, 0)} <span style="color:var(--muted-2)">(${nf(x.peakT / m.mn, 1)}×)</span></td>
+        <td class="num">${fmtA(x.peakI)} <span style="color:var(--muted-2)">(${nf(x.peakI / m.i, 1)}×)</span></td>
+        <td class="num">${fmtA(x.peakT)} <span style="color:var(--muted-2)">(${nf(x.peakT / m.mn, 1)}×)</span></td>
         <td>${x.stalled || !ok ? `<span class="badge bad" title="${startDiagnosis(lastRep, x).replace(/"/g, '&quot;')}">не выходит на скорость</span>` : '<span class="badge ok">разгон</span>'}</td>
       </tr>`;
     }).join('');
@@ -2795,7 +3025,9 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       return;
     }
     const cur = compareData.find(x => x.method === state.startMethod);
-    const ov = state.sim.overlay !== 'none' ? compareData.find(x => x.method === state.sim.overlay) : null;
+    const ov = state.sim.overlay !== 'none' && state.sim.overlay !== state.startMethod
+      ? compareData.find(x => x.method === state.sim.overlay) : null;
+    const fmtA = v => Math.abs(v) < 10 ? nf(v, 2) : Math.abs(v) < 100 ? nf(v, 1) : nf(v, 0);
     if (!cur) {
       body.innerHTML = '<div class="hint">' + t('Нет данных для анализа') + '</div>';
       if (tag) { tag.textContent = '—'; tag.className = 'panel-tag'; }
@@ -2808,18 +3040,30 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     const speedText = x => {
       if (x.stalled) return t('не выходит на скорость');
       if (x.tStart == null) return tf('не завершён за {d} с', { d: nf(x.duration, 0) });
-      return tf('разгон до 95 % nн: {t} с · {n} об/мин', { t: nf(x.tStart, 2), n: nf(x.nEnd, 0) });
+      return tf('разгон до 95 % nн: {t} с · {n} об/мин', {
+        t: nf(x.tStart, 2), n: nf(x.nAtStart != null ? x.nAtStart : 0.95 * m.n, 0)
+      });
     };
     const currentText = x => tf('пик {i} А ({k}×Iн) · действующий {ieq} А', {
-      i: nf(x.peakI, 0), k: nf(x.peakI / m.i, 1), ieq: x.ieq != null ? nf(x.ieq, 0) : '—'
+      i: fmtA(x.peakI), k: nf(x.peakI / m.i, 1), ieq: x.ieq != null ? fmtA(x.ieq) : '—'
     });
     const torqueText = x => tf('пик {tq} Н·м ({k}×Mн) · в конце {te} Н·м', {
-      tq: nf(x.peakT, 0), k: nf(x.peakT / m.mn, 1), te: nf(x.Tend || 0, 0)
+      tq: fmtA(x.peakT), k: nf(x.peakT / m.mn, 1), te: fmtA(x.Tend || 0)
     });
     const voltText = x => {
       const parts = [];
-      if (x.minU != null) parts.push(tf('U мин {u} %', { u: nf(x.minU, 0) }));
-      if (x.firstU != null) parts.push(tf('U нач {u} %', { u: nf(x.firstU, 0) }));
+      if (x.method === 'vfd') {
+        if (x.minU != null) parts.push(tf('U/f {a}…{b} %', { a: nf(x.minU, 0), b: nf(x.maxU != null ? x.maxU : 100, 0) }));
+      } else if (x.method === 'yd') {
+        if (x.firstU != null) parts.push(tf('U ступени {u} %', { u: nf(x.firstU, 0) }));
+        if (x.minU != null) parts.push(tf('пауза переключения {u} %', { u: nf(x.minU, 0) }));
+      } else if (x.method === 'autotr') {
+        if (x.firstU != null) parts.push(tf('U ступени {u} %', { u: nf(x.firstU, 0) }));
+        if (x.minU != null && x.firstU != null && x.minU < x.firstU - 2) parts.push(tf('U мин {u} %', { u: nf(x.minU, 0) }));
+      } else {
+        if (x.minU != null) parts.push(tf('U мин {u} %', { u: nf(x.minU, 0) }));
+        if (x.firstU != null) parts.push(tf('U нач {u} %', { u: nf(x.firstU, 0) }));
+      }
       if (x.maxF != null && x.minF != null && Math.abs(x.maxF - x.minF) > 0.5) {
         parts.push(tf('f {a}…{b} Гц', { a: nf(x.minF, 1), b: nf(x.maxF, 1) }));
       } else {
@@ -2856,11 +3100,15 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     };
     const voltDiff = () => {
       if (!ov || cur.minU == null || ov.minU == null) return '';
+      if (cur.method === 'vfd' || ov.method === 'vfd') return t('у ПЧ напряжение задаётся законом U/f — сравнение просадки неприменимо');
+      if (cur.method === 'yd' || ov.method === 'yd' || cur.method === 'autotr' || ov.method === 'autotr') {
+        return t('у способов с переключением минимальное U включает ступень/паузу — сравнение просадки условно');
+      }
       const d = ov.minU - cur.minU;
       if (Math.abs(d) < 1) return t('минимальное напряжение практически одинаково');
       return d < 0
-        ? tf('{b}: напряжение проседает сильнее — {u} % против {v} %', { b: name(ov), u: nf(ov.minU, 0), v: nf(cur.minU, 0) })
-        : tf('{b}: напряжение проседает меньше — {u} % против {v} %', { b: name(ov), u: nf(ov.minU, 0), v: nf(cur.minU, 0) });
+        ? tf('{b}: напряжение просаживается сильнее — {u} % против {v} %', { b: name(ov), u: nf(ov.minU, 0), v: nf(cur.minU, 0) })
+        : tf('{b}: напряжение просаживается меньше — {u} % против {v} %', { b: name(ov), u: nf(ov.minU, 0), v: nf(cur.minU, 0) });
     };
     const card = (title, textFn, diffFn) => `<div class="sim-analysis-card">
       <h4>${title}</h4>
@@ -2889,6 +3137,9 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
             b: name(ov), dir: dir, d: nf(Math.abs(d), 2), tb: nf(ov.tStart, 2), ta: nf(cur.tStart, 2)
           }));
         }
+      } else if (cur.tStart == null || ov.tStart == null) {
+        const bad = [cur, ov].filter(x => x.tStart == null).map(name).join(', ');
+        parts.push(tf('{m}: пуск не завершён за {d} с — сравнение по времени недоступно.', { m: bad, d: nf(cur.duration, 0) }));
       }
       if (cur.peakI > 0 && ov.peakI > 0) {
         const r = ov.peakI / cur.peakI;
@@ -2896,7 +3147,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
           const dir = r < 1 ? t('ниже') : t('выше');
           const k = r < 1 ? 1 / r : r;
           parts.push(tf('Пиковый ток {b} {dir} в {k} раза ({ib} А против {ia} А).', {
-            b: name(ov), dir: dir, k: nf(k, 1), ib: nf(ov.peakI, 0), ia: nf(cur.peakI, 0)
+            b: name(ov), dir: dir, k: nf(k, 1), ib: fmtA(ov.peakI), ia: fmtA(cur.peakI)
           }));
         } else parts.push(t('пиковый ток практически одинаков'));
       }
@@ -2906,19 +3157,35 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
           const dir = r < 1 ? t('ниже') : t('выше');
           const k = r < 1 ? 1 / r : r;
           parts.push(tf('Пиковый момент {b} {dir} в {k} раза ({mb} Н·м против {ma} Н·м).', {
-            b: name(ov), dir: dir, k: nf(k, 1), mb: nf(ov.peakT, 0), ma: nf(cur.peakT, 0)
+            b: name(ov), dir: dir, k: nf(k, 1), mb: fmtA(ov.peakT), ma: fmtA(cur.peakT)
           }));
         } else parts.push(t('пиковый момент практически одинаков'));
       }
       summary = `<div class="sim-analysis-summary"><b>${tf('Сравнение {a} и {b}', { a: name(cur), b: name(ov) })}:</b> ${parts.join(' ')}</div>`;
     } else {
-      summary = `<div class="sim-analysis-summary"><b>${esc(name(cur))}:</b> ${tf('{m}: разгон {t} с, пиковый ток {i} А, пиковый момент {mq} Н·м.', {
-        m: name(cur),
-        t: cur.tStart != null ? nf(cur.tStart, 2) : '—',
-        i: nf(cur.peakI, 0), mq: nf(cur.peakT, 0)
-      })}</div>`;
+      summary = cur.tStart == null
+        ? `<div class="sim-analysis-summary"><b>${esc(name(cur))}:</b> ${tf('{m}: пуск не завершён (t ≥ {d} с), пиковый ток {i} А, пиковый момент {mq} Н·м.', {
+            m: name(cur), d: nf(cur.duration, 0), i: fmtA(cur.peakI), mq: fmtA(cur.peakT)
+          })}</div>`
+        : `<div class="sim-analysis-summary"><b>${esc(name(cur))}:</b> ${tf('{m}: разгон {t} с, пиковый ток {i} А, пиковый момент {mq} Н·м.', {
+            m: name(cur),
+            t: nf(cur.tStart, 2),
+            i: fmtA(cur.peakI), mq: fmtA(cur.peakT)
+          })}</div>`;
     }
-    body.innerHTML = `<div class="sim-analysis-grid">${cards}</div>${summary}`;
+    const diagRows = [];
+    const seenMeth = {};
+    [cur, ov].filter(Boolean).forEach(x => {
+      if (seenMeth[x.method]) return;
+      seenMeth[x.method] = true;
+      if (x.stalled || x.tStart == null) {
+        diagRows.push(`<div class="sa-issue"><b>${esc(name(x))}:</b> ${startDiagnosis(rep, x, x.method)}</div>`);
+      }
+    });
+    const issues = diagRows.length
+      ? `<div class="sim-analysis-issues"><h4>${t('Причины неисправностей')}</h4>${diagRows.join('')}</div>`
+      : '';
+    body.innerHTML = `<div class="sim-analysis-grid">${cards}</div>${summary}${issues}`;
     if (tag) {
       tag.textContent = ov ? t('сравнение') : t('предрасчёт');
       tag.className = 'panel-tag ' + (ov ? 'ok' : '');
@@ -3353,30 +3620,30 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
 
     // подсказки
     const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
+    const tipTarget = e => e.target.closest ? e.target.closest('.tip-btn, .side-status.has-tip') : null;
     document.addEventListener('pointerover', e => {
-      const b = e.target.closest('.tip-btn');
+      const b = tipTarget(e);
       if (b && canHover) showTip(b);
     });
     document.addEventListener('pointerout', e => {
-      const b = e.target.closest('.tip-btn');
+      const b = tipTarget(e);
       if (b && canHover) hideTip();
     });
     document.addEventListener('click', e => {
-      const b = e.target.closest('.tip-btn');
+      const b = tipTarget(e);
       if (b) {
-        e.preventDefault();
-        e.stopPropagation();
+        if (b.classList.contains('tip-btn')) { e.preventDefault(); e.stopPropagation(); }
         if (activeTip !== b) showTip(b);
         return;
       }
       if (activeTip) hideTip();
     });
     document.addEventListener('focusin', e => {
-      const b = e.target.closest('.tip-btn');
+      const b = tipTarget(e);
       if (b) showTip(b);
     });
     document.addEventListener('focusout', e => {
-      if (e.target.closest && e.target.closest('.tip-btn')) setTimeout(hideTip, 100);
+      if (e.target.closest && e.target.closest('.tip-btn, .side-status.has-tip')) setTimeout(hideTip, 100);
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
     document.addEventListener('scroll', () => { if (activeTip) hideTip(); }, true);
@@ -3800,7 +4067,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       ['Полная S', rnd(m.p1 / m.cos, 2), 'кВ·А'],
       ['Номинальный ток Iн', rnd(m.i, 1), 'А'],
       ['Пусковой ток (DOL)', rnd(m.ist, 1), 'А'],
-      ['Расчётный ток пуска', rnd(lastRep.iStart, 1), 'А'],
+      ['Расчётный ток пуска', rnd(effectiveStartPeak(lastRep), 2), 'А'],
       ['cosφ', rnd(m.cos, 3), ''],
       ['КПД', rnd(m.eff, 1), '%'],
       ['Скорость nн', rnd(m.n, 0), 'об/мин'],
@@ -3850,7 +4117,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       ['Допустимый ток', rnd(c.allow, 1), 'А'],
       ['Длина', c.length, 'м'],
       ['ΔU рабочее', rnd(lastRep.drop.pct, 2), '%'],
-      ['ΔU при пуске', rnd(lastRep.dropStart.pct, 1), '%'],
+      ['ΔU при пуске', rnd(effectiveDropStart(lastRep).pct, 1), '%'],
       ['Материал', c.material === 'al' ? 'Al' : 'Cu', ''],
       ['Изоляция', c.insulation === 'xlpe' ? 'XLPE' : 'ПВХ', ''],
       ['Стандарт', c.standard === 'iec' ? 'IEC' : 'ПУЭ', '']
@@ -4102,6 +4369,12 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     updateDocTitle();
     updateSavedStamp();
     moveUnderline();
+    /* i18n после смены языка ещё раз применяет запомненные атрибуты;
+       обновляем aria-label статусов после этого прохода */
+    setTimeout(function () {
+      if (lastRep) updateSideStatuses(lastRep);
+      applySideSections();
+    }, 0);
   }
 
   /* ---------- мобильная панель ---------- */
@@ -4369,6 +4642,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     I18N.onChange(relang);
     applyTheme(false);
     buildPalette();
+    setupSideSections();
     recalc();
     switchTab(state.tab || 'calc');
     requestAnimationFrame(loop);

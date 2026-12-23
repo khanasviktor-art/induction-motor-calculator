@@ -67,8 +67,9 @@
   function get(id) { return SERIES.find(s => s.id === id) || SERIES.find(s => s.id === 'abb-s200'); }
   function list() { return SERIES.map(s => ({ id: s.id, brand: s.brand, series: s.series, type: s.type, ratings: s.ratings.slice(), curves: s.curves.slice(), icu: s.icu })); }
 
-  function thermalPoints(s, curve, In) {
-    const m = s.mag[curve] || [10, 20];
+  function thermalPoints(s, curve, In, magOverride) {
+    const base = s.mag[curve] || [10, 20];
+    const m = s.type === 'mccb' && +magOverride > 0 ? [+magOverride, +magOverride] : base;
     const long = In > 32 ? 120 : 60;
     if (s.type === 'mcb') {
       return [
@@ -86,8 +87,8 @@
      Между опорными точками — прямая в лог-лог координатах: так же, как эта
      кривая рисуется на графике, поэтому вердикт и картинка не расходятся.
      null — при таком токе автомат не отключится по теплу (I ниже 1,13·In). */
-  function thermalTripTime(s, curve, In, I) {
-    const pts = thermalPoints(s, curve, In);
+  function thermalTripTime(s, curve, In, I, magOverride) {
+    const pts = thermalPoints(s, curve, In, magOverride);
     if (!(I > 0) || !isFinite(I)) return null;
     if (I < pts[0][0]) return null;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -141,8 +142,10 @@
     const ImUmin = uMag[0] * up.In;
     if (!down.series || !up.series) return { ok: true, ratio: null, limit: ImUmin };
     const d = curveOf(down), u = curveOf(up);
-    const dPts = thermalPoints(d.s, d.curve, down.In);
-    const uPts = thermalPoints(u.s, u.curve, up.In);
+    const dMag = down.mag && down.mag.length ? down.mag[0] : undefined;
+    const uMagO = up.mag && up.mag.length ? up.mag[0] : undefined;
+    const dPts = thermalPoints(d.s, d.curve, down.In, dMag);
+    const uPts = thermalPoints(u.s, u.curve, up.In, uMagO);
     const i0 = dPts[0][0];
     const iEnd = Math.max(i0 * 1.001, ImUmin);
     const samples = [];
@@ -158,9 +161,9 @@
     const all = uniq.concat(mids).sort((a, b) => a - b);
     let worst = Infinity, crossing = null;
     for (const I of all) {
-      const td = thermalTripTime(d.s, d.curve, down.In, I);
+      const td = thermalTripTime(d.s, d.curve, down.In, I, dMag);
       if (td == null || !(td > 0)) continue;
-      const tu = thermalTripTime(u.s, u.curve, up.In, I);
+      const tu = thermalTripTime(u.s, u.curve, up.In, I, uMagO);
       if (tu == null) continue;
       if (!(tu > 0)) { worst = 0; crossing = I; break; }
       const r = tu / td;

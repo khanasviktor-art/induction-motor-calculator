@@ -32,6 +32,7 @@
     "test:static": "node build.mjs && node tests/charts-static.mjs",
     "test:transient": "node build.mjs && node tests/charts-transient.mjs",
     "test:features": "node build.mjs && node tests/features.mjs",
+    "test:audit": "node build.mjs && node tests/audit-fixes.mjs",
     "test:i18n": "node build.mjs && node tests/i18n.mjs",
     "test:deep": "node build.mjs && node tests/deep.mjs",
     "test:desktop": "node tests/desktop.mjs",
