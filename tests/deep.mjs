@@ -1217,8 +1217,13 @@ section('7d. UX-полировка');
   await page.waitForTimeout(300);
   await page.selectOption('#loadPreset', 'conveyor');
   await page.waitForTimeout(400);
-  const preset = await page.evaluate(() => ({ type: window.__mcDebug.state.loadType, j: window.__mcDebug.state.jExtra }));
+  const preset = await page.evaluate(() => ({
+    type: window.__mcDebug.state.loadType, j: window.__mcDebug.state.jExtra,
+    selected: document.querySelector('#loadPreset').value, statePreset: window.__mcDebug.state.loadPreset
+  }));
   check(preset.type === 'constant' && preset.j === 2.5, 'пресет механизма применяет тип и J', preset);
+  check(preset.selected === 'conveyor' && preset.statePreset === 'conveyor',
+    'пресет механизма остаётся выбранным после пересчёта', preset);
   await page.evaluate(() => {
     const el = document.querySelector('#loadVal');
     el.value = '50';

@@ -6576,7 +6576,7 @@ Object.assign(window.MC_EN, {
     slip: 2.7, kst: 7, mst: 2.2, mmax: 2.3, jMotor: 0,
     motorClass: 'F', tauMotor: 0, motorAmbient: 40, motor1phType: 'capacitor',
     motorHotStart: false, motorHotPct: 70, motorCoolTau: 30, motorStartsPerHour: 0, motorOverloadClass: 10,
-    projectName: '', projectLogo: '', loadType: 'quadratic', loadPct: 75, jExtra: 0.3, loadCurve: [[0, 0], [25, 25], [50, 55], [75, 80], [100, 100]], loadUnload: 0, loadRelease: 20,
+    projectName: '', projectLogo: '', loadPreset: '', loadType: 'quadratic', loadPct: 75, jExtra: 0.3, loadCurve: [[0, 0], [25, 25], [50, 55], [75, 80], [100, 100]], loadUnload: 0, loadRelease: 20,
     cable: { standard: 'pue', material: 'cu', insulation: 'pvc', laying: 'open', length: 50, ambient: 25, group: 1, loaded: 3, parallel: 'auto', startDropLimit: 15, considerStartDrop: true },
     dropLimit: 5, startMethod: 'dol', curve: 'D', isc: 6,
     scMode: 'manual', scTrafoKva: 1000, scUkPct: 6, scPkKw: 10,
@@ -7071,7 +7071,7 @@ Object.assign(window.MC_EN, {
         el.appendChild(op);
       });
     }
-    el.value = '';
+    el.value = state.loadPreset || '';
   }
 
   function updateUnloadUI() {
@@ -9509,7 +9509,14 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     $('#poles').addEventListener('change', e => { state.poles = +e.target.value; schedule(); });
     $('#catPoles').addEventListener('change', e => { state.catPoles = +e.target.value; fillCatalog(false); schedule(); });
     $('#catMotor').addEventListener('change', e => { state.catType = e.target.value; applyCatalog(true); schedule(); });
-    $('#loadType').addEventListener('change', e => { state.loadType = e.target.value; updateVisibility(); schedule(); });
+    $('#loadType').addEventListener('change', e => {
+      state.loadType = e.target.value;
+      state.loadPreset = '';
+      const lp = $('#loadPreset');
+      if (lp) lp.value = '';
+      updateVisibility();
+      schedule();
+    });
     $('#insulation').addEventListener('change', e => { state.cable.insulation = e.target.value; schedule(); });
     $('#laying').addEventListener('change', e => { state.cable.laying = e.target.value; schedule(); });
     $('#parallel').addEventListener('change', e => { state.cable.parallel = e.target.value === 'auto' ? 'auto' : +e.target.value; schedule(); });
@@ -9560,8 +9567,9 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     });
     $('#loadVal').addEventListener('blur', () => { $('#loadVal').value = state.loadPct; });
     $('#loadPreset').addEventListener('change', e => {
-      const p = D.LOAD_PRESETS[e.target.value];
-      if (!p) return;
+      state.loadPreset = e.target.value || '';
+      const p = D.LOAD_PRESETS[state.loadPreset];
+      if (!p) { schedule(); return; }
       state.loadType = p.type;
       state.jExtra = p.j;
       $('#loadType').value = state.loadType;

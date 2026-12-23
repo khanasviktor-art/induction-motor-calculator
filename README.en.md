@@ -119,11 +119,11 @@ Short list; the full one is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md) (Russi
 
 ```bash
 npm test              # build + full suite
-npm run test:deep     # deep run only (684 checks)
+npm run test:deep     # deep run only (685 checks)
 ```
 
 - Node unit tests for the core (`tests/unit.mjs`, 79 checks) plus Playwright in real Chrome: 15 static scenarios, 5 starting methods, overlay, single phase, tour, tooltips, themes, XLSX/CSV, project, report, zoom, mobile drawer.
-- `tests/deep.mjs` — 684 checks: 58 combinations of phases × modes × starting methods × MCB/MCCB, physical invariants, curves, thermal zone and 2–3 device chain selectivity, short-circuit calculation, voltage/unbalance, thermal cycle, accessibility, contrast of all themes, exports, persistence, boundaries and errors, UI, performance, and numeric baselines of 15 states.
+- `tests/deep.mjs` — 685 checks: 58 combinations of phases × modes × starting methods × MCB/MCCB, physical invariants, curves, thermal zone and 2–3 device chain selectivity, short-circuit calculation, voltage/unbalance, thermal cycle, accessibility, contrast of all themes, exports, persistence, boundaries and errors, UI, performance, and numeric baselines of 15 states.
 - i18n: no Cyrillic left in EN mode (tabs, tooltips, canvas, report, XLSX); switching back to RU restores the text.
 - `tests/desktop.mjs` — 24 checks of the packaged exe, including real CSV/XLSX/PNG/PDF files on disk.
 
