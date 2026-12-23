@@ -850,6 +850,35 @@ section('7b. цветовые схемы и инерция нагрузки');
     const toneOk = id === 'warm' || id === 'light' ? s.tone === 'light' : s.tone === 'dark';
     check(s.theme === id && s.state === id && toneOk, `схема «${id}» применена`, s);
     check(!!s.bg && !!s.text && !!s.mint, `схема «${id}»: переменные определены`, { bg: s.bg, mint: s.mint });
+    if (id === 'light') {
+      const c = await page.evaluate(() => {
+        const cs = getComputedStyle(document.documentElement);
+        const hex = v => {
+          v = v.trim().replace('#', '');
+          if (!/^[0-9a-f]{6}$/i.test(v)) return null;
+          return [0, 2, 4].map(i => parseInt(v.slice(i, i + 2), 16) / 255);
+        };
+        const lum = rgb => {
+          const a = rgb.map(x => x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4));
+          return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+        };
+        const cr = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+        const g = n => hex(cs.getPropertyValue(n));
+        const panel = g('--panel'), bg = g('--bg');
+        return {
+          textPanel: +cr(g('--text'), panel).toFixed(2),
+          textBg: +cr(g('--text'), bg).toFixed(2),
+          mutedPanel: +cr(g('--muted'), panel).toFixed(2),
+          muted2Panel: +cr(g('--muted-2'), panel).toFixed(2),
+          mintPanel: +cr(g('--mint'), panel).toFixed(2),
+          bluePanel: +cr(g('--blue'), panel).toFixed(2),
+          amberPanel: +cr(g('--amber'), panel).toFixed(2)
+        };
+      });
+      check(c.textPanel >= 12 && c.textBg >= 10 && c.mutedPanel >= 5 && c.muted2Panel >= 4.5 &&
+        c.mintPanel >= 4.5 && c.bluePanel >= 4.5 && c.amberPanel >= 4.5,
+        'светлая тема: высокий контраст текста и акцентов', c);
+    }
     seen.add(s.bg + s.mint);
   }
   check(seen.size === 5, 'схемы различаются фоном и палитрой', seen.size);

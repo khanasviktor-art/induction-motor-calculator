@@ -15,10 +15,10 @@
       panel: '#0f1620'
     },
     light: {
-      grid: 'rgba(15,25,40,0.07)', gridStrong: 'rgba(15,25,40,0.13)',
-      axis: 'rgba(15,25,40,0.22)', text: '#5b6b7f', textBright: '#1b2735',
-      tooltipBg: 'rgba(255,255,255,0.97)', tooltipBorder: 'rgba(15,25,40,0.14)',
-      refLine: 'rgba(181,115,15,0.55)', refText: 'rgba(150,95,10,0.9)',
+      grid: 'rgba(11,20,32,0.10)', gridStrong: 'rgba(11,20,32,0.18)',
+      axis: 'rgba(11,20,32,0.34)', text: '#405166', textBright: '#0b1420',
+      tooltipBg: 'rgba(255,255,255,0.98)', tooltipBorder: 'rgba(11,20,32,0.24)',
+      refLine: 'rgba(138,86,6,0.65)', refText: 'rgba(120,74,4,0.95)',
       panel: '#ffffff'
     },
     graphite: {
@@ -727,7 +727,7 @@
   root.MC.CHART_THEMES = THEMES;
   root.MC.PALETTES = {
     dark: { mint: '#46e0a5', blue: '#5aa9ff', amber: '#ffb454', pink: '#ff6b8b', violet: '#b98bff', cyan: '#4fd8e8', gray: '#8fa0b8', lime: '#c6e75a', overlay: '#ff9f5a' },
-    light: { mint: '#0f9d72', blue: '#2f7fd1', amber: '#b5730f', pink: '#d64564', violet: '#7a55c9', cyan: '#0e8fa8', gray: '#6b7a8e', lime: '#6f8f0f', overlay: '#c06a1e' },
+    light: { mint: '#077352', blue: '#1a5fb0', amber: '#8a5606', pink: '#b32648', violet: '#5b3bb0', cyan: '#0a6b80', gray: '#4f6176', lime: '#556f08', overlay: '#9c4f0c' },
     graphite: { mint: '#8fd6b4', blue: '#7fb2ff', amber: '#f0b25a', pink: '#ff8a9b', violet: '#b9a0ff', cyan: '#8fd8e0', gray: '#a3adb6', lime: '#c9dd7a', overlay: '#ff9f5a' },
     ocean: { mint: '#4be0d0', blue: '#6fb3ff', amber: '#ffc46b', pink: '#ff7f9e', violet: '#a99bff', cyan: '#5fe3f0', gray: '#8fa8bf', lime: '#c2e26a', overlay: '#ffa45f' },
     warm: { mint: '#b1682f', blue: '#3a6ea5', amber: '#a86a12', pink: '#c94a5f', violet: '#7c5aa8', cyan: '#217f8c', gray: '#7d7264', lime: '#6f7a1a', overlay: '#b25a1e' }
