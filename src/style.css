@@ -242,6 +242,7 @@ html[data-tone="light"] .tip-pop { box-shadow: 0 14px 36px rgba(15, 25, 40, .18)
 /* высоту задаёт только CSS: canvas растягивается по блоку (см. drawVTC) */
 .chart-box.vtc-box { height: 390px; }
 .vtc-controls .field { margin-bottom: 0; }
+.vtc-controls .field.is-disabled > label { opacity: .5; }
 @media (max-width: 700px) { .vtc-controls { grid-template-columns: 1fr; } .chart-box.vtc-box { height: 320px; } }
 
 #chainTable { margin: 0 14px 10px; border: 1px solid var(--line); border-radius: 7px; }
@@ -700,12 +701,13 @@ input[type="range"]:active::-webkit-slider-thumb { cursor: grabbing; }
 }
 .kpi-label {
   font-size: 9.5px;
+  line-height: 1.3;
+  min-height: 25px;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   color: var(--muted-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 .kpi-value {
   margin-top: 6px;
@@ -1121,6 +1123,10 @@ sub { font-size: 0.72em; }
   .footer { height: auto; padding: 8px 12px; flex-direction: column; gap: 2px; align-items: flex-start; }
   .toolbar-hint { display: none; }
   .footer-credit { white-space: normal; overflow: visible; text-overflow: clip; }
+}
+@media (max-width: 600px) {
+  .brand-text { display: none; }
+  .brand-mark { width: 36px; height: 36px; }
 }
 
 

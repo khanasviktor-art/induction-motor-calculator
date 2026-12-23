@@ -19,6 +19,10 @@
   const nf = (v, d) => I18N.nf(v, d);
   /* число + единица: nu(11.47, 2, 'кВт') → «11,47 кВт» / «11.47 kW» */
   const nu = (v, d, unit) => nf(v, d) + (unit ? ' ' + t(unit) : '');
+  /* экранирование пользовательского текста в HTML (название объекта, варианты) */
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
 
   /* ---------- состояние ---------- */
   const DEFAULTS = {
@@ -387,6 +391,7 @@
     $('#vtcUpstream').value = state.upstreamIn;
     $('#vtcUpstream2').value = state.upstream2In;
     fillUpstreamSelects();
+    syncChainUI();
     $('#mccbMag').value = state.mccbMag;
     $('#motorClass').value = state.motorClass;
     $('#motor1phType').value = state.motor1phType;
@@ -545,11 +550,34 @@
     el.value = v;
   }
 
+  function normalizeUpstreamCurves() {
+    [['upstreamSeries', 'upstreamCurve'], ['upstream2Series', 'upstream2Curve']].forEach(([sk, ck]) => {
+      if (!state[ck]) return;
+      const s = MC.vtc.get(state[sk] || state.breakerSeries);
+      if (!s.curves.includes(state[ck])) state[ck] = '';
+    });
+  }
+
   function fillUpstreamSelects() {
+    normalizeUpstreamCurves();
     fillUpstreamSeriesSelect('#vtcUpstreamSeries', state.upstreamSeries);
     fillUpstreamCurveSelect('#vtcUpstreamCurve', state.upstreamSeries, state.upstreamCurve);
     fillUpstreamSeriesSelect('#vtcUpstream2Series', state.upstream2Series);
     fillUpstreamCurveSelect('#vtcUpstream2Curve', state.upstream2Series, state.upstream2Curve);
+  }
+
+  /* Аппарат 3 имеет смысл только при заданном аппарате 2. */
+  function syncChainUI() {
+    const off = !(+state.upstreamIn > 0);
+    ['vtcUpstream2', 'vtcUpstream2Series', 'vtcUpstream2Curve'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.disabled = off;
+      const field = el.closest('.field');
+      if (field) field.classList.toggle('is-disabled', off);
+    });
+    const btn = $('#btnChainClear');
+    if (btn) btn.classList.toggle('hidden', off && !(+state.upstream2In > 0));
   }
 
   function updateVisibility() {
@@ -827,17 +855,18 @@
     const body = $('#variantsBody');
     if (!body) return;
     if (!arr.length) {
-      body.innerHTML = '<div class="hint" style="padding:10px 12px">Пока нет сохранённых вариантов. Нажмите «+ вариант» в строке итога.</div>';
+      body.innerHTML = '<div class="hint" style="padding:10px 12px">' + t('Пока нет сохранённых вариантов. Нажмите «+ вариант» в строке итога.') + '</div>';
       return;
     }
     body.innerHTML = `<table>
       <thead><tr><th>Вариант</th><th class="num">P₂, кВт</th><th class="num">I, А</th><th>Автомат</th><th>Кабель</th><th class="num">ΔU, %</th><th class="num">ΔUп, %</th><th>Пуск</th><th></th></tr></thead>
       <tbody>${arr.map(v => `<tr>
-        <td>${v.name}</td><td class="num">${nf(v.p2, 1)}</td><td class="num">${nf(v.i, 1)}</td>
-        <td>${v.brk}</td><td>${v.cable} мм²</td><td class="num">${nf(v.dU, 2)}</td><td class="num">${nf(v.dUs, 1)}</td>
+        <td>${esc(v.name)}</td><td class="num">${nf(v.p2, 1)}</td><td class="num">${nf(v.i, 1)}</td>
+        <td>${esc(v.brk)}</td><td>${esc(v.cable)} мм²</td><td class="num">${nf(v.dU, 2)}</td><td class="num">${nf(v.dUs, 1)}</td>
         <td>${methodShort(v.method)}</td>
-        <td><button class="icon-btn" data-del="${v.id}" title="Удалить" aria-label="Удалить">×</button></td>
+        <td><button class="icon-btn" data-del="${esc(v.id)}" title="Удалить" aria-label="Удалить">×</button></td>
       </tr>`).join('')}</tbody></table>`;
+    if (I18N.isEn()) I18N.translateDom(body);
   }
 
   /* ---------- проект ---------- */
@@ -857,6 +886,7 @@
         if (st && st.motorClassOv != null && st.motorOverloadClass == null) st.motorOverloadClass = st.motorClassOv;
         if (st) delete st.motorClassOv;
         state = deepMerge(JSON.parse(JSON.stringify(DEFAULTS)), st);
+        migrateChainFields();
         fillCatalog(true);
         if (state.mode === 'catalog') applyCatalog(false);
         syncInputs();
@@ -1160,8 +1190,8 @@
   @media print { .noprint { display: none; } .grid { gap: 8px; } }
 </style></head><body>
 <div class="noprint"><button onclick="window.print()">Печать / PDF</button><button onclick="window.close()">Закрыть</button></div>
-<div class="head"><div><h1>${state.projectName ? state.projectName : 'Асинхронный двигатель — расчёт'}</h1>
-<p class="sub">${state.projectName ? t('Асинхронный двигатель — расчёт') + ' · ' : ''}${m.catalog ? t(m.catalog.type) : t(m.phases === 1 ? 'Однофазный двигатель' : 'Двигатель') + ' ' + nu(m.p2, 1, 'кВт')}${m.phases === 1 && m.p2 > 7.5 ? t(' · оценка (типовые данные до 7,5 кВт)') : ''} · ${nu(m.U, 0, 'В')} · ${nu(m.p2, 1, 'кВт')} · ${new Date().toLocaleString(I18N.locale())}</p></div>${state.projectLogo ? `<img class="logo" src="${state.projectLogo}" alt="">` : ''}</div>
+<div class="head"><div><h1>${state.projectName ? esc(state.projectName) : 'Асинхронный двигатель — расчёт'}</h1>
+<p class="sub">${state.projectName ? t('Асинхронный двигатель — расчёт') + ' · ' : ''}${m.catalog ? t(m.catalog.type) : t(m.phases === 1 ? 'Однофазный двигатель' : 'Двигатель') + ' ' + nu(m.p2, 1, 'кВт')}${m.phases === 1 && m.p2 > 7.5 ? t(' · оценка (типовые данные до 7,5 кВт)') : ''} · ${nu(m.U, 0, 'В')} · ${nu(m.p2, 1, 'кВт')} · ${new Date().toLocaleString(I18N.locale())}</p></div>${state.projectLogo ? `<img class="logo" src="${esc(state.projectLogo)}" alt="">` : ''}</div>
 
 <div class="two">
 <div>
@@ -1346,8 +1376,13 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     const motorHot = rep.op.temp > rep.motor.tempLimit;
     const motorWarm = rep.op.temp > rep.motor.tempLimit - 25;
     const th = thermalStart(rep);
-    const bad = !rep.checks.cable || !rep.checks.breakerCable || rep.op.stalled || !rep.checks.startDrop || th.level === 'bad' || th.incomplete || motorHot;
-    const warn = !rep.checks.drop || !rep.checks.breakerMag || th.level === 'warn' || motorWarm;
+    const hasChain = chainPairs(rep).length > 0;
+    const bad = !rep.checks.cable || !rep.checks.breakerCurrent || !rep.checks.breakerCable ||
+      !rep.checks.breakerIcu || !rep.checks.sc || !rep.checks.contactor || rep.op.stalled ||
+      !rep.checks.startDrop || th.level === 'bad' || th.incomplete || motorHot ||
+      (hasChain && !rep.checks.breakerSel);
+    const warn = !rep.checks.drop || !rep.checks.breakerMag || !rep.checks.overload ||
+      th.level === 'warn' || (th.duty && !th.duty.ok) || motorWarm;
     const stateTxt = bad ? '<span class="bad">✕ есть замечания</span>' : warn ? '<span class="warn">! проверьте условия</span>' : '<span class="ok">✓ проверки пройдены</span>';
     $('#verdict').innerHTML = `
       <b>${name}</b><span class="sep"></span>
@@ -2494,16 +2529,25 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     bindNum('vtcUpstream2', 'upstream2In', 0, 3000);
     $('#vtcUpstreamSeries').addEventListener('change', e => {
       state.upstreamSeries = e.target.value;
+      normalizeUpstreamCurves();
       fillUpstreamCurveSelect('#vtcUpstreamCurve', state.upstreamSeries, state.upstreamCurve);
       schedule();
     });
     $('#vtcUpstreamCurve').addEventListener('change', e => { state.upstreamCurve = e.target.value; schedule(); });
     $('#vtcUpstream2Series').addEventListener('change', e => {
       state.upstream2Series = e.target.value;
+      normalizeUpstreamCurves();
       fillUpstreamCurveSelect('#vtcUpstream2Curve', state.upstream2Series, state.upstream2Curve);
       schedule();
     });
     $('#vtcUpstream2Curve').addEventListener('change', e => { state.upstream2Curve = e.target.value; schedule(); });
+    $('#btnChainClear').addEventListener('click', () => {
+      state.upstreamIn = 0; state.upstream2In = 0;
+      state.upstreamSeries = ''; state.upstreamCurve = '';
+      state.upstream2Series = ''; state.upstream2Curve = '';
+      syncInputs();
+      schedule();
+    });
     $('#motorHotStart').addEventListener('change', e => { state.motorHotStart = e.target.checked; schedule(); });
     bindNum('motorHotPct', 'motorHotPct', 0, 95);
     bindNum('motorCoolTau', 'motorCoolTau', 1, 180);
@@ -2959,6 +3003,19 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       ['Предел температуры', m.tempLimit, '°C'],
       ['Способ пуска', t(methodLabel(state.startMethod)), '']
     ]});
+    const xDevs = chainDevices(lastRep), xPairs = chainPairs(lastRep);
+    const xChainRows = xDevs.slice(1).map((d, i) => [
+      tf('Аппарат {n}', { n: i + 2 }),
+      d.brand + ' ' + d.seriesName + ' · ' + nf(d.In, 0) + ' ' + t('А') + ' · ' +
+        (d.mag[0] !== d.mag[1] ? nf(d.magTrip, 0) + '…' + nf(d.magTripMax, 0) : nf(d.magTrip, 0)) + ' ' + t('А'),
+      ''
+    ]);
+    const xSelTxt = !xPairs.length ? t('не задана')
+      : (b.okSel ? t('обеспечена') : t('не обеспечена')) + ': ' +
+        xPairs.map(p => tf('{a}→{b} (отсечка {r}×, тепло {t}×)', {
+          a: p.from + 1, b: p.to + 1, r: nf(p.ratio, 2),
+          t: p.thermalRatio == null ? '∞' : nf(p.thermalRatio, 2)
+        })).join('; ');
     sheets.push({ name: 'Защита и кабель', rows: [
       ['Параметр', 'Значение', 'Ед.'],
       ['Тип автомата', b.type === 'mccb' ? 'MCCB' : 'MCB', ''],
@@ -2967,8 +3024,9 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       ['Кривая / уставка', b.type === 'mccb' ? b.mag + '×' + t('Iн') : b.curve, ''],
       ['Ток отсечки', b.magTrip, 'А'],
       ['Icu', b.icu, 'кА'],
-      ['Аппараты цепочки', chainDevices(lastRep).map(d => nf(d.In, 0)).join(' → ') + (chainDevices(lastRep).length > 1 ? ' ' + t('А') : ''), ''],
-      ['Селективность', chainPairs(lastRep).length ? (b.okSel ? 'обеспечена' : 'не обеспечена') : 'не задана', ''],
+      ['Аппараты цепочки', xDevs.map(d => nf(d.In, 0)).join(' → ') + (xDevs.length > 1 ? ' ' + t('А') : ''), ''],
+      ...xChainRows,
+      ['Селективность', xSelTxt, ''],
       ['Тепловое реле', lastRep.relay.lo + '…' + lastRep.relay.hi, 'А'],
       ['Контактор', lastRep.contactor.i + ' ' + t('А') + ' / ' + lastRep.contactor.kw, 'кВт'],
       ['Предохранитель aM', lastRep.fuse, 'А'],
@@ -3148,6 +3206,11 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     if (MC.PALETTES && MC.CHART_COLORS) Object.assign(MC.CHART_COLORS, MC.PALETTES[th] || MC.PALETTES[tone]);
     syncSeg('#segTheme', state.theme);
     updatePaletteUI();
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+      if (bg) metaTheme.setAttribute('content', bg);
+    }
     if (redraw !== false && lastRep) {
       render(lastRep);
       if (simState) drawSimCharts();

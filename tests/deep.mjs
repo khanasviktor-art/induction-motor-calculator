@@ -318,6 +318,7 @@ section('3. ВТХ и защита');
       rows: document.querySelectorAll('#chainTable tbody tr').length,
       tableText: (document.querySelector('#chainTable') || {}).textContent || '',
       foot: document.querySelector('#vtcFoot').textContent,
+      clearVisible: !document.querySelector('#btnChainClear').classList.contains('hidden'),
       checks: [...document.querySelectorAll('#checksBody .point-item')].map(e => e.textContent.replace(/\s+/g, ' ').trim())
         .filter(x => /Селективность/i.test(x))
     };
@@ -330,6 +331,7 @@ section('3. ВТХ и защита');
     'селективность: подпись ВТХ показывает обе пары', chain3.foot.slice(-160));
   check(chain3.checks.length === 1 && /выполняется/.test(chain3.checks[0]),
     'селективность: проверка цепочки в списке', chain3.checks);
+  check(chain3.clearVisible, 'селективность: кнопка очистки цепочки видна');
 
   /* неселективная пара: аппарат 2 всего 50 А — ложная селективность должна ловиться */
   await setNum('vtcUpstream', 50);
@@ -337,6 +339,7 @@ section('3. ВТХ и защита');
     const r = window.__mcDebug.rep, b = r.breaker;
     return {
       ok: b.okSel, pair0: b.chain.pairs[0],
+      verdict: document.querySelector('#verdict').textContent.replace(/\s+/g, ' ').trim(),
       rows: [...document.querySelectorAll('#chainTable tbody tr')].map(e => e.textContent.replace(/\s+/g, ' ').trim()),
       warn: [...document.querySelectorAll('#panelWarn .warn-item')].map(e => e.textContent.replace(/\s+/g, ' ').trim())
         .filter(x => /Селективность/.test(x)),
@@ -349,6 +352,7 @@ section('3. ВТХ и защита');
   check(chainBad.rows.some(x => /не селективна/.test(x)), 'селективность: таблица показывает неселективную пару', chainBad.rows);
   check(chainBad.warn.length === 1 && /не обеспечена/.test(chainBad.warn[0]), 'селективность: предупреждение выведено', chainBad.warn);
   check(chainBad.check.length === 1 && /не выполняется/.test(chainBad.check[0]), 'селективность: проверка помечена как невыполненная', chainBad.check);
+  check(/есть замечания/.test(chainBad.verdict), 'селективность: вердикт учитывает неселективность', chainBad.verdict.slice(-50));
 
   /* PDF отчёт содержит таблицу цепочки */
   await page.waitForTimeout(400);
@@ -363,8 +367,17 @@ section('3. ВТХ и защита');
   check(/Аппарат двигателя|Автомат двигателя/.test(repSelInfo.text) && /250/.test(repSelInfo.text),
     'селективность: таблица цепочки в PDF содержит аппараты', repSelInfo.text.slice(0, 120));
   await repSel.close();
-  await setNum('vtcUpstream', 0);
-  await setNum('vtcUpstream2', 0);
+  await change(() => page.click('#btnChainClear'));
+  const chainOff = await page.evaluate(() => ({
+    u1: window.__mcDebug.state.upstreamIn, u2: window.__mcDebug.state.upstream2In,
+    d2: document.querySelector('#vtcUpstream').disabled,
+    d3: document.querySelector('#vtcUpstream2').disabled,
+    d3s: document.querySelector('#vtcUpstream2Series').disabled,
+    clearHidden: document.querySelector('#btnChainClear').classList.contains('hidden')
+  }));
+  check(chainOff.u1 === 0 && chainOff.u2 === 0, 'селективность: кнопка очищает цепочку', chainOff);
+  check(!chainOff.d2 && chainOff.d3 && chainOff.d3s, 'селективность: аппарат 3 заблокирован без аппарата 2', chainOff);
+  check(chainOff.clearHidden, 'селективность: кнопка очистки скрыта без цепочки', chainOff);
   /* вернуть аппарат и кривую, как было до проверки цепочки */
   await setSel('brkSeries', prevBrk.breakerSeries);
   if ((await state()).curve !== prevBrk.curve) {

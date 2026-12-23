@@ -581,9 +581,10 @@
       In: In, magSet: type === 'mccb' ? mag : undefined
     });
     const upDevs = [];
+    const inheritCurve = downDev.curve;
     if (upstream > 0) {
       const u1S = opt.upstreamSeries || s.id;
-      const u1C = opt.upstreamCurve || (u1S === s.id ? downDev.curve : null);
+      const u1C = opt.upstreamCurve || inheritCurve;
       upDevs.push(V.device({
         series: u1S, curve: u1C, In: upstream,
         magSet: u1S === s.id && type === 'mccb' ? mag : undefined
@@ -591,7 +592,7 @@
     }
     if (upstream2 > 0) {
       const u2S = opt.upstream2Series || s.id;
-      const u2C = opt.upstream2Curve || (u2S === s.id ? downDev.curve : null);
+      const u2C = opt.upstream2Curve || inheritCurve;
       upDevs.push(V.device({
         series: u2S, curve: u2C, In: upstream2,
         magSet: u2S === s.id && type === 'mccb' ? mag : undefined

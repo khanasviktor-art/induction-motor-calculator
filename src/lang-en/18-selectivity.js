@@ -23,6 +23,7 @@ window.MC_EN = Object.assign(window.MC_EN || {}, {
   "селективна": "selective",
   "не селективна": "not selective",
   "верхний в цепочке": "top of the chain",
+  "Очистить цепочку": "Clear chain",
   "Селективность цепочки": "Chain selectivity",
   "Отсечка {r}×, тепло {t}×": "Trip {r}×, thermal {t}×",
   "отсечка {r}×, тепло {t}×": "trip {r}×, thermal {t}×",

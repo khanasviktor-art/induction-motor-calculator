@@ -117,6 +117,12 @@ const brFalse = E.selectBreaker(30, 200, {
   upstream: 50, phases: 3
 });
 check(!brFalse.okSel && brFalse.chain.pairs[0].magOk === false, 'автомат: неселективная пара в отчёте');
+const brOther = E.selectBreaker(30, 200, {
+  startMethod: 'dol', curve: 'D', type: 'mcb', series: 'abb-s200', magSet: 10,
+  upstream: 100, upstreamSeries: 'chint-nb1-63', phases: 3
+});
+check(brOther.chain.devices[1].curve === 'D' && brOther.chain.devices[1].series === 'chint-nb1-63',
+  'автомат: другая серия наследует кривую нижестоящего', brOther.chain.devices[1]);
 
 const th = T.start({
   breaker: { In: 32, series: 'abb-s200', curve: 'C' }, seriesId: 'abb-s200', Istart: 200,

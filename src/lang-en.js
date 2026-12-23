@@ -601,6 +601,7 @@ Object.assign(window.MC_EN, {
   "Охлаждение": "Cooling",
   "оценка": "estimate",
   "Оценка": "Estimate",
+  "Очистить цепочку": "Clear chain",
   "ошибка файла проекта": "project file error",
   "ошибка: {m}": "error: {m}",
   "Падение напряжения": "Voltage drop",
