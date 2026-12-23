@@ -238,11 +238,22 @@ html[data-tone="light"] .tip-pop { box-shadow: 0 14px 36px rgba(15, 25, 40, .18)
   background: var(--panel-2); color: var(--text); font: 10.5px var(--sans); cursor: pointer;
 }
 
-.vtc-controls { display: grid; grid-template-columns: 1.2fr 1fr .8fr; gap: 10px; padding: 0 14px 8px; }
+.vtc-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 14px 8px; }
 /* высоту задаёт только CSS: canvas растягивается по блоку (см. drawVTC) */
 .chart-box.vtc-box { height: 390px; }
 .vtc-controls .field { margin-bottom: 0; }
 @media (max-width: 700px) { .vtc-controls { grid-template-columns: 1fr; } .chart-box.vtc-box { height: 320px; } }
+
+#chainTable { margin: 0 14px 10px; border: 1px solid var(--line); border-radius: 7px; }
+#chainTable table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+#chainTable th, #chainTable td { padding: 4px 7px; border-bottom: 1px solid var(--line); }
+#chainTable th { color: var(--text-soft); font-weight: 500; }
+#chainTable th.num, #chainTable td.num { text-align: right; white-space: nowrap; }
+#chainTable tr:last-child td { border-bottom: 0; }
+#chainTable td.ok { color: var(--mint); }
+#chainTable td.bad { color: var(--red); }
+#chainTable tr.selected td:first-child { color: var(--mint); }
+#chainTable .badge { margin-right: 5px; }
 
 .thermal-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 0 14px 8px; align-items: end; }
 .thermal-grid .field { margin-bottom: 0; }

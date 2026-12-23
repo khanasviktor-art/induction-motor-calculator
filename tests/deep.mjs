@@ -304,6 +304,79 @@ section('3. ВТХ и защита');
   check(sel.breaker.upstream === 250, 'вышестоящий номинал применён', sel.breaker.upstream);
   check(isFinite(sel.breaker.selRatio) && sel.breaker.selRatio > 0, 'селективность посчитана', sel.breaker.selRatio);
   await setNum('vtcUpstream', 0);
+  /* селективность цепочки 2–3 аппаратов: экран, таблица, предупреждения, PDF */
+  const prevBrk = await state();
+  await setSeg('#segBrk', 'mcb');
+  await setSel('brkSeries', 'abb-s200');
+  await setSel('brkCurve', 'D');
+  await setNum('vtcUpstream', 100);
+  await setNum('vtcUpstream2', 250);
+  const chain3 = await page.evaluate(() => {
+    const r = window.__mcDebug.rep, b = r.breaker;
+    return {
+      ok: b.okSel, n: b.chain.devices.length, pairs: b.chain.pairs.map(p => ({ ok: p.ok, ratio: p.ratio })),
+      rows: document.querySelectorAll('#chainTable tbody tr').length,
+      tableText: (document.querySelector('#chainTable') || {}).textContent || '',
+      foot: document.querySelector('#vtcFoot').textContent,
+      checks: [...document.querySelectorAll('#checksBody .point-item')].map(e => e.textContent.replace(/\s+/g, ' ').trim())
+        .filter(x => /Селективность/i.test(x))
+    };
+  });
+  check(chain3.ok && chain3.n === 3 && chain3.pairs.length === 2 && chain3.pairs.every(p => p.ok),
+    'селективность: цепочка 3 аппаратов обеспечена', chain3);
+  check(chain3.rows === 3 && /250/.test(chain3.tableText) && /селективна/.test(chain3.tableText),
+    'селективность: таблица цепочки на 3 аппарата', chain3.tableText);
+  check(/Селективность 1→2/.test(chain3.foot) && /Селективность 2→3/.test(chain3.foot),
+    'селективность: подпись ВТХ показывает обе пары', chain3.foot.slice(-160));
+  check(chain3.checks.length === 1 && /выполняется/.test(chain3.checks[0]),
+    'селективность: проверка цепочки в списке', chain3.checks);
+
+  /* неселективная пара: аппарат 2 всего 50 А — ложная селективность должна ловиться */
+  await setNum('vtcUpstream', 50);
+  const chainBad = await page.evaluate(() => {
+    const r = window.__mcDebug.rep, b = r.breaker;
+    return {
+      ok: b.okSel, pair0: b.chain.pairs[0],
+      rows: [...document.querySelectorAll('#chainTable tbody tr')].map(e => e.textContent.replace(/\s+/g, ' ').trim()),
+      warn: [...document.querySelectorAll('#panelWarn .warn-item')].map(e => e.textContent.replace(/\s+/g, ' ').trim())
+        .filter(x => /Селективность/.test(x)),
+      check: [...document.querySelectorAll('#checksBody .point-item')].map(e => e.textContent.replace(/\s+/g, ' ').trim())
+        .filter(x => /Селективность/i.test(x)),
+      tag: document.querySelector('#tagVTC').textContent
+    };
+  });
+  check(!chainBad.ok && chainBad.pair0.magOk === false, 'селективность: неселективная пара 40→50 отклонена', chainBad.pair0);
+  check(chainBad.rows.some(x => /не селективна/.test(x)), 'селективность: таблица показывает неселективную пару', chainBad.rows);
+  check(chainBad.warn.length === 1 && /не обеспечена/.test(chainBad.warn[0]), 'селективность: предупреждение выведено', chainBad.warn);
+  check(chainBad.check.length === 1 && /не выполняется/.test(chainBad.check[0]), 'селективность: проверка помечена как невыполненная', chainBad.check);
+
+  /* PDF отчёт содержит таблицу цепочки */
+  await page.waitForTimeout(400);
+  const [repSel] = await Promise.all([ctx.waitForEvent('page', { timeout: 15000 }), page.click('#btnPrint')]);
+  await repSel.waitForTimeout(1000);
+  const repSelInfo = await repSel.evaluate(() => ({
+    text: document.body.innerText,
+    rows: [...document.querySelectorAll('table')].map(t => t.textContent).filter(t => /Селективность аппаратов/.test(t)).length,
+    h3: Array.from(document.querySelectorAll('h3')).map(h => h.textContent.trim())
+  }));
+  check(/Селективность аппаратов/.test(repSelInfo.h3.join(' | ')), 'селективность: раздел цепочки в PDF', repSelInfo.h3);
+  check(/Аппарат двигателя|Автомат двигателя/.test(repSelInfo.text) && /250/.test(repSelInfo.text),
+    'селективность: таблица цепочки в PDF содержит аппараты', repSelInfo.text.slice(0, 120));
+  await repSel.close();
+  await setNum('vtcUpstream', 0);
+  await setNum('vtcUpstream2', 0);
+  /* вернуть аппарат и кривую, как было до проверки цепочки */
+  await setSel('brkSeries', prevBrk.breakerSeries);
+  if ((await state()).curve !== prevBrk.curve) {
+    await page.evaluate(c => {
+      const el = document.querySelector('#brkCurve');
+      el.value = c;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }, prevBrk.curve);
+    await page.waitForTimeout(300);
+  }
+  check((await state()).breakerSeries === prevBrk.breakerSeries, 'селективность: аппарат восстановлен после теста',
+    { was: prevBrk.breakerSeries, now: (await state()).breakerSeries });
   /* Icu против тока КЗ */
   await setNum('isc', 40);
   const icu = await rep();

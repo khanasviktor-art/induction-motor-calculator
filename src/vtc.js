@@ -91,13 +91,96 @@
     return vals[vals.length - 1];
   }
 
-  function selectivity(down, up, Isc) {
-    if (!down || !up) return { ok: true, ratio: 0 };
-    const ImD = Math.min(down.mag[0] * down.In, down.mag[1] * down.In);
-    const ImU = Math.min(up.mag[0] * up.In, up.mag[1] * up.In);
-    const ratio = ImU / Math.max(ImD, 1);
-    return { ok: ratio >= 1.25, ratio: ratio };
+  /* Аппарат цепочки: серия, кривая/уставка, номинал и полоса отсечки.
+     Для MCCB можно передать magSet — уставку отсечки в кратностях Iн. */
+  function device(opt) {
+    opt = opt || {};
+    const s = get(opt.series);
+    const curve = opt.curve && s.curves.includes(opt.curve) ? opt.curve : s.curves[0];
+    let mag = (s.mag[curve] || [10, 10]).slice();
+    if (s.type === 'mccb' && opt.magSet) mag = [+opt.magSet, +opt.magSet];
+    const In = +opt.In || 0;
+    return {
+      series: s.id, brand: s.brand, seriesName: s.series, type: s.type,
+      curve: curve, In: In, mag: mag,
+      magTrip: mag[0] * In, magTripMax: mag[1] * In, icu: s.icu
+    };
   }
 
-  MC.vtc = { SERIES, get, list, thermalPoints, thermalTripTime, pickIn, selectivity };
+  function curveOf(dev) {
+    const s = get(dev.series);
+    const curve = dev.curve && s.curves.includes(dev.curve) ? dev.curve : s.curves[0];
+    return { s: s, curve: curve };
+  }
+
+  /* Тепловая селективность: на токах от порога тепловой защиты нижестоящего
+     аппарата до его нижней границы отсечки кривая вышестоящего должна лежать
+     выше (время срабатывания больше) с запасом 1,25. Если вышестоящий при
+     таком токе по теплу не отключается вовсе — это запас, а не проблема. */
+  function thermalSelectivity(down, up) {
+    if (!down.series || !up.series) return { ok: true, ratio: null };
+    const d = curveOf(down), u = curveOf(up);
+    const dPts = thermalPoints(d.s, d.curve, down.In);
+    const dm = down.mag && down.mag.length ? down.mag : (d.s.mag[d.curve] || [10, 10]);
+    const i0 = dPts[0][0];
+    const i1 = Math.max(i0 * 1.001, Math.min(dm[0] * down.In, dPts[dPts.length - 1][0]));
+    let worst = Infinity;
+    const N = 12;
+    for (let k = 0; k <= N; k++) {
+      const I = i0 * Math.pow(i1 / i0, k / N);
+      const td = thermalTripTime(d.s, d.curve, down.In, I);
+      if (td == null || !(td > 0)) continue;
+      const tu = thermalTripTime(u.s, u.curve, up.In, I);
+      if (tu == null) continue;
+      if (!(tu > 0)) { worst = 0; break; }
+      if (tu / td < worst) worst = tu / td;
+    }
+    return { ok: worst === Infinity || worst >= 1.25, ratio: isFinite(worst) ? worst : null };
+  }
+
+  /* Селективность пары «нижестоящий → вышестоящий»:
+     - отсечка: нижняя граница отсечки вышестоящего ≥ 1,25 × верхней границы
+       отсечки нижестоящего (иначе зоны перекрываются и возможен ложный расход);
+     - тепловая зона: сравнение кривых на всём диапазоне токов до отсечки. */
+  function selectivity(down, up, Isc) {
+    if (!down || !up || !(up.In > 0)) {
+      return { ok: true, magOk: true, thermalOk: true, ratio: 0, ratingRatio: 0, thermalRatio: null };
+    }
+    const dMag = down.mag && down.mag.length ? down.mag : [10, 10];
+    const uMag = up.mag && up.mag.length ? up.mag : [10, 10];
+    const ImDmin = dMag[0] * down.In, ImDmax = dMag[1] * down.In;
+    const ImUmin = uMag[0] * up.In, ImUmax = uMag[1] * up.In;
+    const ratio = ImUmin / Math.max(ImDmax, 1);
+    const ratingRatio = up.In / Math.max(down.In, 1e-9);
+    const magOk = ratio >= 1.25;
+    const thermal = thermalSelectivity(down, up);
+    return {
+      ok: magOk && thermal.ok,
+      magOk: magOk,
+      thermalOk: thermal.ok,
+      ratio: ratio,
+      ratingRatio: ratingRatio,
+      thermalRatio: thermal.ratio,
+      ImDownMin: ImDmin, ImDownMax: ImDmax,
+      ImUpMin: ImUmin, ImUpMax: ImUmax
+    };
+  }
+
+  /* Цепочка аппаратов: [нижестоящий, вышестоящий 1, вышестоящий 2].
+     Аппараты без номинала (In = 0) игнорируются; вышестоящий 2 учитывается,
+     только если задан вышестоящий 1. ok — селективна каждая пара подряд. */
+  function chain(down, ups, Isc) {
+    const list = [down];
+    const arr = (ups || []).filter(u => u && u.In > 0);
+    if (arr[0]) list.push(arr[0]);
+    if (arr[0] && arr[1]) list.push(arr[1]);
+    const pairs = [];
+    for (let i = 0; i < list.length - 1; i++) {
+      const r = selectivity(list[i], list[i + 1], Isc);
+      pairs.push(Object.assign({ from: i, to: i + 1 }, r));
+    }
+    return { devices: list, pairs: pairs, ok: pairs.every(p => p.ok) };
+  }
+
+  MC.vtc = { SERIES, get, list, thermalPoints, thermalTripTime, pickIn, selectivity, device, chain };
 })(globalThis);

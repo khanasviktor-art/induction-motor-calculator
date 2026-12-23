@@ -86,6 +86,38 @@ check(trip100 > trip200, 'ВТХ: время падает с током');
 const pts = V.thermalPoints(V.get('abb-s200'), 'C', 32);
 check(pts.every((p, i, a) => i === 0 || p[0] >= a[i - 1][0]), 'ВТХ: точки по возрастанию тока');
 
+/* Селективность цепочки 2–3 аппаратов */
+const d40 = V.device({ series: 'abb-s200', curve: 'D', In: 40 });
+const u100 = V.device({ series: 'abb-s200', curve: 'D', In: 100 });
+const u250 = V.device({ series: 'abb-s200', curve: 'D', In: 250 });
+const sel2 = V.selectivity(d40, u100);
+check(sel2.ok && sel2.magOk && sel2.thermalOk, 'селективность 2 аппаратов: обеспечена');
+check(near(sel2.ratio, 1.25, 0.001), 'селективность: отношение отсечек 1,25');
+check(sel2.thermalRatio == null || sel2.thermalRatio > 1, 'селективность: тепловая зона выше');
+check(sel2.ratingRatio === 2.5, 'селективность: отношение номиналов');
+const selFalse = V.selectivity(d40, V.device({ series: 'abb-s200', curve: 'D', In: 50 }));
+check(!selFalse.ok && !selFalse.magOk, 'селективность: ложная (перекрытие отсечки) отклонена');
+const selSame = V.selectivity(d40, V.device({ series: 'abb-s200', curve: 'D', In: 40 }));
+check(!selSame.ok && !selSame.magOk, 'селективность: одинаковые аппараты не селективны');
+const chain2 = V.chain(d40, [u100]);
+check(chain2.ok && chain2.devices.length === 2 && chain2.pairs.length === 1 && chain2.pairs[0].ok, 'цепочка 2 аппаратов');
+const chain3 = V.chain(d40, [u100, u250]);
+check(chain3.ok && chain3.devices.length === 3 && chain3.pairs.length === 2 && chain3.pairs.every(p => p.ok), 'цепочка 3 аппаратов');
+const chainBad = V.chain(d40, [V.device({ series: 'abb-s200', curve: 'D', In: 50 }), u250]);
+check(!chainBad.ok && !chainBad.pairs[0].ok && chainBad.pairs[1].ok, 'цепочка 3: слабое звено ломает селективность');
+const chainNone = V.chain(d40, []);
+check(chainNone.ok && chainNone.devices.length === 1 && chainNone.pairs.length === 0, 'цепочка без вышестоящих');
+const brChain = E.selectBreaker(30, 200, {
+  startMethod: 'dol', curve: 'D', type: 'mcb', series: 'abb-s200', magSet: 10,
+  upstream: 100, upstream2: 250, phases: 3
+});
+check(brChain.chain && brChain.chain.devices.length === 3 && brChain.okSel && brChain.upstream2 === 250, 'автомат: цепочка 3 в отчёте');
+const brFalse = E.selectBreaker(30, 200, {
+  startMethod: 'dol', curve: 'D', type: 'mcb', series: 'abb-s200', magSet: 10,
+  upstream: 50, phases: 3
+});
+check(!brFalse.okSel && brFalse.chain.pairs[0].magOk === false, 'автомат: неселективная пара в отчёте');
+
 const th = T.start({
   breaker: { In: 32, series: 'abb-s200', curve: 'C' }, seriesId: 'abb-s200', Istart: 200,
   cmp: { tStart: 2, ieq: 100, stalled: false, duration: 25, nEnd: 1460 }, startsPerHour: 0

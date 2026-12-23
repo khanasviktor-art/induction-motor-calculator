@@ -8,7 +8,7 @@
 src/index.html   разметка (шаблон)
 src/style.css    оформление, темы, адаптив
 src/data.js      справочники: АИР, кабели, аппараты
-src/vtc.js       библиотека ВТХ и тепловые кривые
+src/vtc.js       библиотека ВТХ, тепловые кривые, цепочка аппаратов и селективность
 src/thermal.js   чистая тепловая проверка пуска
 src/engine.js    расчётное ядро (без DOM)
 src/sim.js       переходные процессы
@@ -63,6 +63,14 @@ MC.xlsx    // build(sheets)
 - Таблицы кабелей (медь/алюминий, ПУЭ/IEC).
 - MCB/MCCB, контакторы, тепловые реле, предохранители.
 - `estimateJ`, `nextUp/nextDown`, `nearestStdPower`.
+
+### `vtc.js`
+
+- `device({series, curve, In, magSet})` — аппарат с полосой отсечки и кратностями.
+- `thermalPoints`, `thermalTripTime` — тепловая кривая и время срабатывания.
+- `selectivity(down, up, isc)` — пара «нижестоящий → вышестоящий»: отсечка (`magOk`, `ratio`) и тепловая зона (`thermalOk`, `thermalRatio`), итог `ok`.
+- `chain(down, ups, isc)` — цепочка до 3 аппаратов и селективность каждой пары подряд.
+- `selectBreaker` в `engine.js` передаёт в `rep.breaker.chain` устройства и пары; `upstream`, `upstream2`, `okSel`, `selRatio` сохранены для совместимости.
 
 ### `engine.js`
 
@@ -147,7 +155,9 @@ MC.xlsx    // build(sheets)
   jMotor, motorClass, tauMotor, motorAmbient,
   loadType, loadPct, jExtra,
   cable: { standard, material, insulation, laying, length, ambient, group, loaded, parallel, considerStartDrop, startDropLimit, dropLimit },
-  startMethod, breakerType, curve, mccbMag, upstreamIn, isc,
+  startMethod, breakerType, curve, mccbMag,
+  upstreamIn, upstreamSeries, upstreamCurve,
+  upstream2In, upstream2Series, upstream2Curve, isc,
   sim: { tSwitch, tRamp, uStart, iLimit, speed, overlay },
   tab, theme
 }
@@ -230,7 +240,8 @@ startSim()
 - Тёмная/светлая/авто тема: `html[data-theme]` + CSS-переменные.
 - Подсказки: `TIPS` по id поля/результата; иконка «i»; на десктопе появляется при hover, на тач — по tap.
 - Мастер-тур: 8 шагов, `localStorage`, кнопка «?» и кнопка в справочнике.
-- Отчёт: новое окно, inline CSS, 5 PNG графиков, авто-печать.
+- Отчёт: новое окно, inline CSS, 5 PNG графиков, авто-печать; в разделе ВТХ — таблица селективности цепочки аппаратов.
+- ВТХ: селекторы серии/кривой/номинала для аппаратов 2 и 3, лог-лог график с тепловыми кривыми и полосами отсечки всех аппаратов, таблица «аппарат — номинал — отсечка — вывод».
 - XLSX/CSV: Blob + `<a download>`.
 - Проект: JSON `{version, savedAt, state}`; загрузка через `<input type=file>`.
 
