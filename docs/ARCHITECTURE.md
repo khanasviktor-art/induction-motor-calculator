@@ -161,6 +161,7 @@ MC.xlsx    // build(sheets)
   upstream2In, upstream2Series, upstream2Curve,
   isc, scMode, scTrafoKva, scUkPct, scPkKw,
   voltageUnbalance, motorNominalU,
+  sidebarWidth, sidebarCollapsed,
   sim: { tSwitch, tRamp, uStart, iLimit, speed, overlay },
   tab, theme
 }

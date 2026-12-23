@@ -77,6 +77,8 @@ try {
   check(await page.evaluate(() => window.__mcDebug.state.motorOverloadClass) === 20, 'legacy: класс не мигрировал');
 
   // share-ссылка
+  await page.click('#btnMore');
+  await page.waitForTimeout(150);
   await page.click('#btnShare');
   await page.waitForTimeout(400);
   const shareUrl = await page.evaluate(() => window.__lastShare);
@@ -141,6 +143,8 @@ try {
   check((await page.textContent('#vtcFoot')).includes('IEK'), 'ВТХ: подпись не обновилась');
   await page.selectOption('#brkCurve', 'D');
   await page.waitForTimeout(400);
+  await page.click('#chainAdd2');
+  await page.waitForTimeout(200);
   await page.fill('#vtcUpstream', '100');
   await page.waitForTimeout(400);
   check(await page.evaluate(() => window.__mcDebug.state.upstreamIn) === 100, 'ВТХ: upstream');

@@ -51,7 +51,8 @@ For engineers and electricians who need a quick check of a motor and its feeder:
 - Russian and English (RU/EN in the header): units, decimal separator, chart labels, report, XLSX.
 - Five color schemes: dark, light, "Graphite", "Ocean", "Warm paper" + "system"; increased contrast of text, borders and accents in all schemes.
 - Accessibility: skip link, tab roles and aria states, arrow-key tab switching, visible focus, `prefers-reduced-motion`.
-- Sidebar parameter blocks are numbered cards; tooltips on every field; first-run tour; mobile layout.
+- Sidebar parameter blocks are numbered cards; the panel can be hidden and resized (280…560 px); tooltips on every field; first-run tour; mobile layout.
+- "More" menu for secondary actions, section status badges, "Go to checks", click a warning to jump to the field, mechanism presets, hotkeys, copy summary, variants with apply and ΔU comparison.
 
 ## Quick start
 
@@ -118,11 +119,11 @@ Short list; the full one is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md) (Russi
 
 ```bash
 npm test              # build + full suite
-npm run test:deep     # deep run only (666 checks)
+npm run test:deep     # deep run only (684 checks)
 ```
 
 - Node unit tests for the core (`tests/unit.mjs`, 79 checks) plus Playwright in real Chrome: 15 static scenarios, 5 starting methods, overlay, single phase, tour, tooltips, themes, XLSX/CSV, project, report, zoom, mobile drawer.
-- `tests/deep.mjs` — 666 checks: 58 combinations of phases × modes × starting methods × MCB/MCCB, physical invariants, curves, thermal zone and 2–3 device chain selectivity, short-circuit calculation, voltage/unbalance, thermal cycle, accessibility, contrast of all themes, exports, persistence, boundaries and errors, UI, performance, and numeric baselines of 15 states.
+- `tests/deep.mjs` — 684 checks: 58 combinations of phases × modes × starting methods × MCB/MCCB, physical invariants, curves, thermal zone and 2–3 device chain selectivity, short-circuit calculation, voltage/unbalance, thermal cycle, accessibility, contrast of all themes, exports, persistence, boundaries and errors, UI, performance, and numeric baselines of 15 states.
 - i18n: no Cyrillic left in EN mode (tabs, tooltips, canvas, report, XLSX); switching back to RU restores the text.
 - `tests/desktop.mjs` — 24 checks of the packaged exe, including real CSV/XLSX/PNG/PDF files on disk.
 

@@ -44,7 +44,7 @@
     sim: { tSwitch: 2, tRamp: 6, uStart: 30, iLimit: 3, duration: 20, speed: 1, overlay: 'none' },
     charts: { torque: true, iu: true, speed: true, eff: true, power: true },
     exportCharts: { torque: true, iu: true, speed: true, eff: true, power: true, simN: true, simI: true, simT: true, simU: true, vtc: true },
-    tab: 'calc', theme: 'dark'
+    tab: 'calc', theme: 'dark', sidebarWidth: 374, sidebarCollapsed: false
   };
 
   /* какие графики включать в PDF и PNG-экспорт */
@@ -107,6 +107,7 @@
   const setPath = (o, p, v) => { const ks = p.split('.'); let x = o; for (let i = 0; i < ks.length - 1; i++) x = x[ks[i]]; x[ks[ks.length - 1]] = v; };
 
   let lastRep = null, lastKey = '', compareData = null, compareTimer = 0, lastCompareKey = '';
+  let warnOnly = false;
   let simState = null, ghostState = null, simRunning = false, simMotorKey = '', simMethodKey = '', simFollow = false;
 
   /* ---------- графики ---------- */
@@ -308,7 +309,7 @@
   };
 
   function tipButton(key) {
-    return `<button type="button" class="tip-btn" data-tip="${key}" aria-label="${t('Подсказка')}">i</button>`;
+    return `<button type="button" class="tip-btn" data-tip="${key}" aria-label="${t('Подсказка')}" aria-expanded="false" aria-controls="tipPop">i</button>`;
   }
   let activeTip = null;
   function tipText(key) {
@@ -320,9 +321,13 @@
     const pop = document.getElementById('tipPop');
     const text = tipText(btn.dataset.tip);
     if (!pop || !text) return;
-    if (activeTip && activeTip !== btn) activeTip.classList.remove('active');
+    if (activeTip && activeTip !== btn) {
+      activeTip.classList.remove('active');
+      activeTip.setAttribute('aria-expanded', 'false');
+    }
     activeTip = btn;
     btn.classList.add('active');
+    btn.setAttribute('aria-expanded', 'true');
     pop.innerHTML = text;
     pop.classList.add('show');
     pop.setAttribute('aria-hidden', 'false');
@@ -339,7 +344,10 @@
   function hideTip() {
     const pop = document.getElementById('tipPop');
     if (pop) { pop.classList.remove('show'); pop.setAttribute('aria-hidden', 'true'); pop.innerHTML = ''; }
-    if (activeTip) activeTip.classList.remove('active');
+    if (activeTip) {
+      activeTip.classList.remove('active');
+      activeTip.setAttribute('aria-expanded', 'false');
+    }
     activeTip = null;
   }
   function decorateTips() {
@@ -389,6 +397,7 @@
     $('#catPoles').value = state.catPoles;
     $('#projectName').value = state.projectName || '';
     $('#loadType').value = state.loadType;
+    fillLoadPresets();
     $('#loadCurve').value = (state.loadCurve || []).map(p => p[0] + ':' + p[1]).join('; ');
     $('#loadUnload').value = state.loadUnload;
     $('#loadRelease').value = state.loadRelease;
@@ -492,7 +501,8 @@
   }
 
   function updateLoadbar() {
-    $('#loadVal').textContent = nf(state.loadPct, 0);
+    const lv = $('#loadVal');
+    if (lv && lv !== document.activeElement) lv.value = state.loadPct;
     const r = $('#loadRange');
     r.style.setProperty('--fill', (state.loadPct / 150 * 100) + '%');
     if (lastRep) {
@@ -501,6 +511,24 @@
       $('#loadPower').textContent = nu(op.p2, 2, 'кВт');
       $('#loadSpeed').textContent = nu(op.n, 0, 'об/мин');
     }
+  }
+
+  function fillLoadPresets() {
+    const el = $('#loadPreset');
+    if (!el) return;
+    if (!el.options.length) {
+      const o = document.createElement('option');
+      o.value = '';
+      o.textContent = t('— выбрать —');
+      el.appendChild(o);
+      Object.keys(D.LOAD_PRESETS).forEach(k => {
+        const op = document.createElement('option');
+        op.value = k;
+        op.textContent = t(D.LOAD_PRESETS[k].label);
+        el.appendChild(op);
+      });
+    }
+    el.value = '';
   }
 
   function updateUnloadUI() {
@@ -615,18 +643,32 @@
     fillUpstreamCurveSelect('#vtcUpstream2Curve', state.upstream2Series, state.upstream2Curve);
   }
 
-  /* Аппарат 3 имеет смысл только при заданном аппарате 2. */
+  /* Карточки цепочки: аппарат 3 доступен только при включённом аппарате 2. */
   function syncChainUI() {
-    const off = !(+state.upstreamIn > 0);
+    const on2 = +state.upstreamIn > 0;
+    const on3 = on2 && +state.upstream2In > 0;
+    const c2 = $('#chainAdd2'), c3 = $('#chainAdd3');
+    if (c2) c2.checked = on2;
+    if (c3) { c3.checked = on3; c3.disabled = !on2; }
+    const card2 = $('#chainCard2'), card3 = $('#chainCard3');
+    if (card2) card2.classList.toggle('is-off', !on2);
+    if (card3) card3.classList.toggle('is-off', !on3);
+    ['vtcUpstream', 'vtcUpstreamSeries', 'vtcUpstreamCurve'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.disabled = !on2;
+      const field = el.closest('.field');
+      if (field) field.classList.toggle('is-disabled', !on2);
+    });
     ['vtcUpstream2', 'vtcUpstream2Series', 'vtcUpstream2Curve'].forEach(id => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.disabled = off;
+      el.disabled = !on3;
       const field = el.closest('.field');
-      if (field) field.classList.toggle('is-disabled', off);
+      if (field) field.classList.toggle('is-disabled', !on3);
     });
     const btn = $('#btnChainClear');
-    if (btn) btn.classList.toggle('hidden', off && !(+state.upstream2In > 0));
+    if (btn) btn.classList.toggle('hidden', !on2 && !(+state.upstream2In > 0));
   }
 
   function updateVisibility() {
@@ -671,6 +713,8 @@
     $$('.sim-ramp').forEach(e => e.classList.toggle('hidden', m !== 'soft' && m !== 'vfd'));
     $$('.sim-ustart').forEach(e => e.classList.toggle('hidden', m !== 'soft'));
     $$('.sim-ilimit').forEach(e => e.classList.toggle('hidden', m !== 'soft'));
+    const grp = $('#simMethodParams');
+    if (grp) grp.classList.toggle('hidden', m !== 'yd' && m !== 'autotr' && m !== 'soft' && m !== 'vfd');
   }
 
   /* ---------- каталожный список ---------- */
@@ -809,6 +853,7 @@
 
   function saveState() {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { }
+    updateSavedStamp();
   }
 
   function recalc() {
@@ -884,10 +929,48 @@
     return [m.p2.toFixed(3), m.i.toFixed(3), m.n.toFixed(1), m.j.toFixed(4), m.kst, m.mst, m.mmax, m.U].join('|');
   }
 
+  let toastTimer = 0;
   function setStatus(text, kind) {
     $('#statusText').textContent = text;
     const el = $('#status');
     el.style.color = kind === 'bad' ? 'var(--pink)' : kind === 'warn' ? 'var(--amber)' : '';
+    const toast = $('#toast');
+    if (toast && text !== t('готово')) {
+      toast.textContent = text;
+      toast.className = 'toast show' + (kind ? ' ' + kind : '');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.classList.remove('show'); }, 2800);
+    }
+  }
+
+  function applySidebarLayout() {
+    const w = Math.max(280, Math.min(560, Math.round(+state.sidebarWidth || 374)));
+    state.sidebarWidth = w;
+    document.documentElement.style.setProperty('--sidebar-w', w + 'px');
+    document.body.classList.toggle('sidebar-collapsed', !!state.sidebarCollapsed);
+    const btn = $('#btnSidebarToggle');
+    if (btn) {
+      const label = state.sidebarCollapsed ? t('Показать панель параметров') : t('Скрыть панель параметров');
+      btn.setAttribute('aria-expanded', state.sidebarCollapsed ? 'false' : 'true');
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+    }
+    const rz = $('#sidebarResizer');
+    if (rz) rz.setAttribute('aria-valuenow', String(w));
+  }
+
+  function updateDocTitle() {
+    const base = t('Асинхронный двигатель — инженерный расчёт');
+    document.title = state.projectName ? state.projectName + ' — ' + base : base;
+  }
+
+  function updateSavedStamp() {
+    const el = $('#footerStamp');
+    if (!el) return;
+    const d = new Date();
+    const date = d.toLocaleDateString(I18N.locale());
+    const time = d.toLocaleTimeString(I18N.locale(), { hour: '2-digit', minute: '2-digit' });
+    el.textContent = date + ' · ' + tf('сохранено {t}', { t: time });
   }
 
   /* ---------- варианты ---------- */
@@ -907,6 +990,8 @@
     if (!lastRep) return;
     const m = lastRep.motor, c = lastRep.cable, b = lastRep.breaker;
     const okAll = Object.keys(lastRep.checks).every(k => lastRep.checks[k]);
+    const snap = JSON.parse(JSON.stringify(state));
+    snap.projectLogo = '';
     const v = {
       id: Date.now(),
       name: m.catalog ? m.catalog.type : 'P₂ ' + nf(m.p2, 1) + ' кВт',
@@ -914,7 +999,7 @@
       brk: nf(b.In, 0) + (b.type === 'mccb' ? ' MCCB' : ' ' + b.curve),
       cable: (c.parallel > 1 ? c.parallel + '×' : '') + nf(c.section, 1),
       dU: lastRep.drop.pct, dUs: lastRep.dropStart.pct,
-      method: state.startMethod, ok: okAll
+      method: state.startMethod, ok: okAll, state: snap
     };
     const arr = getVariants();
     arr.push(v);
@@ -933,14 +1018,22 @@
       body.innerHTML = '<div class="hint" style="padding:10px 12px">' + t('Пока нет сохранённых вариантов. Нажмите «+ вариант» в строке итога.') + '</div>';
       return;
     }
-    body.innerHTML = `<table>
-      <thead><tr><th>Вариант</th><th class="num">P₂, кВт</th><th class="num">I, А</th><th>Автомат</th><th>Кабель</th><th class="num">ΔU, %</th><th class="num">ΔUп, %</th><th>Пуск</th><th></th></tr></thead>
-      <tbody>${arr.map(v => `<tr>
+    const curDU = lastRep ? lastRep.drop.pct : null;
+    const dus = arr.map(v => v.dU);
+    const minD = Math.min.apply(null, dus), maxD = Math.max.apply(null, dus);
+    body.innerHTML = `<table class="variants-table">
+      <thead><tr><th>Вариант</th><th class="num">P₂, кВт</th><th class="num">I, А</th><th>Автомат</th><th>Кабель</th><th class="num">ΔU, %</th><th class="num">ΔU к тек.</th><th class="num">ΔUп, %</th><th>Пуск</th><th></th></tr></thead>
+      <tbody>${arr.map(v => {
+        const delta = curDU == null ? null : v.dU - curDU;
+        const cls = arr.length > 1 ? (v.dU === minD ? 'best' : v.dU === maxD ? 'worst' : '') : '';
+        return `<tr class="${cls}">
         <td>${esc(v.name)}</td><td class="num">${nf(v.p2, 1)}</td><td class="num">${nf(v.i, 1)}</td>
-        <td>${esc(v.brk)}</td><td>${esc(v.cable)} мм²</td><td class="num">${nf(v.dU, 2)}</td><td class="num">${nf(v.dUs, 1)}</td>
+        <td>${esc(v.brk)}</td><td>${esc(v.cable)} мм²</td><td class="num">${nf(v.dU, 2)}</td>
+        <td class="num">${delta == null ? '—' : (delta >= 0 ? '+' : '') + nf(delta, 2)}</td><td class="num">${nf(v.dUs, 1)}</td>
         <td>${methodShort(v.method)}</td>
-        <td><button class="icon-btn" data-del="${esc(v.id)}" title="Удалить" aria-label="Удалить">×</button></td>
-      </tr>`).join('')}</tbody></table>`;
+        <td><button class="mini" data-apply="${esc(v.id)}"${v.state ? '' : ' disabled'} title="Применить вариант">Применить</button> <button class="icon-btn" data-del="${esc(v.id)}" title="Удалить" aria-label="Удалить">×</button></td>
+      </tr>`;
+      }).join('')}</tbody></table>`;
     if (I18N.isEn()) I18N.translateDom(body);
   }
 
@@ -966,6 +1059,8 @@
         if (state.mode === 'catalog') applyCatalog(false);
         syncInputs();
         applyTheme(false);
+        applySidebarLayout();
+        updateDocTitle();
         resetSim(false);
         lastKey = '';
         recalc();
@@ -1105,9 +1200,12 @@
   function updateExportTag() {
     const n = EXPORT_CHARTS.filter(d => exportChartSelected(d.key)).length;
     const tag = $('#exportTag');
-    if (!tag) return;
-    tag.textContent = tf('выбрано {n} из {total}', { n, total: EXPORT_CHARTS.length });
-    tag.className = 'panel-tag' + (n === 0 ? ' bad' : n === EXPORT_CHARTS.length ? ' ok' : '');
+    if (tag) {
+      tag.textContent = tf('выбрано {n} из {total}', { n, total: EXPORT_CHARTS.length });
+      tag.className = 'panel-tag' + (n === 0 ? ' bad' : n === EXPORT_CHARTS.length ? ' ok' : '');
+    }
+    const cnt = $('#exportCount');
+    if (cnt) cnt.textContent = tf('Выбрано {n} из {total}', { n, total: EXPORT_CHARTS.length });
   }
 
   function renderExportCharts() {
@@ -1266,7 +1364,7 @@
     const chkTable = arr => `<table>${arr.map(x =>
       `<tr><td>${x[0]}</td><td class="r ${x[1] ? 'ok' : 'bad'}">${x[1] ? '✓ да' : '✗ нет'}</td></tr>`).join('')}</table>`;
     const chkHalf = Math.ceil(chkRows.length / 2);
-    const csec = (c.parallel > 1 ? c.parallel + ' × ' : '') + nf(c.section, 1) + ' мм²';
+    const csec = (c.parallel > 1 ? c.parallel + ' × ' : '') + nf(c.section, 1) + ' ' + t('мм²');
     const t1name = { capacitor: 'конденсаторный', split: 'с расщеплённой фазой', psc: 'PSC' }[m.motor1phType] || '';
     const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <title>Отчёт — ${m.catalog ? m.catalog.type : 'асинхронный двигатель'}</title>
@@ -1299,10 +1397,22 @@
   .noprint button { height: 34px; padding: 0 16px; border-radius: 8px; border: 1px solid #d9e1eb; background: #fff; font: inherit; cursor: pointer; }
   .noprint button:first-child { background: #0f9d72; color: #fff; border-color: #0f9d72; }
   @media print { .noprint { display: none; } .grid { gap: 8px; } }
+  .mode-summary { margin: 0 0 12px; padding: 8px 10px; border: 1px solid #d9e1eb; border-radius: 6px; background: #f7fafd; font-size: 9pt; line-height: 1.55; color: #263446; }
+  .mode-summary b { color: #0b1420; }
+  .mode-summary span { display: inline-block; margin-right: 14px; }
 </style></head><body>
 <div class="noprint"><button onclick="window.print()">Печать / PDF</button><button onclick="window.close()">Закрыть</button></div>
 <div class="head"><div><h1>${state.projectName ? esc(state.projectName) : 'Асинхронный двигатель — расчёт'}</h1>
 <p class="sub">${state.projectName ? t('Асинхронный двигатель — расчёт') + ' · ' : ''}${m.catalog ? t(m.catalog.type) : t(m.phases === 1 ? 'Однофазный двигатель' : 'Двигатель') + ' ' + nu(m.p2, 1, 'кВт')}${m.phases === 1 && m.p2 > 7.5 ? t(' · оценка (типовые данные до 7,5 кВт)') : ''} · ${nu(m.U, 0, 'В')} · ${nu(m.p2, 1, 'кВт')} · ${new Date().toLocaleString(I18N.locale())}</p></div>${state.projectLogo ? `<img class="logo" src="${esc(state.projectLogo)}" alt="">` : ''}</div>
+
+<div class="mode-summary">
+  <b>${t('Режим расчёта')}:</b>
+  <span>${t('Сеть')}: ${m.phases === 1 ? t('1 фаза') : t('3 фазы')} · ${nu(m.U, 0, 'В')} · ${nf(m.f, 0)} ${t('Гц')}${m.phases === 3 ? ' · ' + (m.conn === 'D' ? 'Δ' : 'Y') : ''}</span>
+  <span>${t('Двигатель')}: ${m.catalog ? t(m.catalog.type) : nu(m.p2, 1, 'кВт')} · ${nf(m.p2, 1)} ${t('кВт')} · ${m.poles} ${t('полюса')}</span>
+  <span>${t('Нагрузка')}: ${loadName} · ${nf(state.loadPct, 0)} % · J ${nf(+state.jExtra || 0, 2)} ${t('кг·м²')}</span>
+  <span>${t('Кабель')}: ${csec} ${c.material === 'al' ? 'Al' : 'Cu'} · ${nf(c.length, 0)} ${t('м')} · ΔU ${nf(lastRep.drop.pct, 2)} % / ${nf(lastRep.dropStart.pct, 1)} %</span>
+  <span>${t('Пуск')}: ${t(methodLabel(state.startMethod))}</span>
+</div>
 
 <div class="two">
 <div>
@@ -1452,6 +1562,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     renderPoint(rep);
     renderThermal(rep);
     renderWarnings(rep);
+    updateSideStatuses(rep);
     renderScHint(rep);
     renderCharts(rep);
     if (state.tab === 'cable') renderCableTab(rep);
@@ -1502,7 +1613,34 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       <span>${t('кабель')} <b>${c.parallel > 1 ? c.parallel + ' × ' : ''}${nf(c.section, 1)}</b> ${t('мм²')} ${c.material === 'al' ? 'Al' : 'Cu'} · PE ${c.parallel > 1 ? c.parallel + ' × ' : ''}${nf(c.pe, 1)}</span><span class="sep"></span>
       <span>ΔU <b>${nf(rep.drop.pct, 2)}</b> %</span>
       <span style="margin-left:auto">${stateTxt}</span>
+      <button class="mini" data-act="copySummary" title="Скопировать краткий итог расчёта">Копировать итог</button>
+      <button class="mini" data-act="toChecks" title="Перейти к проверкам">К проверкам</button>
       <button class="mini" data-act="remember" title="Сохранить вариант для сравнения">+ вариант</button>`;
+  }
+
+  function copySummary(rep) {
+    if (!rep) return;
+    const m = rep.motor, b = rep.breaker, c = rep.cable, op = rep.op;
+    const lines = [
+      (state.projectName ? state.projectName + ': ' : '') + (m.catalog ? m.catalog.type : t('двигатель')),
+      'P₂=' + nf(m.p2, 2) + ' ' + t('кВт') + ', U=' + nf(m.U, 0) + ' ' + t('В') + ', I=' + nf(m.i, 1) + ' ' + t('А'),
+      t('Автомат') + ': ' + nf(b.In, 0) + ' ' + t('А') + ' (' + (b.type === 'mccb' ? 'MCCB ' + b.mag + '×' + t('Iн') : 'MCB ' + b.curve) + ')',
+      t('Кабель') + ': ' + (c.parallel > 1 ? c.parallel + ' × ' : '') + nf(c.section, 1) + ' ' + t('мм²') + ' ' + (c.material === 'al' ? 'Al' : 'Cu') + ', L=' + nf(c.length, 0) + ' ' + t('м'),
+      'ΔU=' + nf(rep.drop.pct, 2) + ' %, ΔU пуск=' + nf(rep.dropStart.pct, 1) + ' %',
+      t('Пуск') + ': ' + methodLabel(state.startMethod) + ', t=' + (compareData && (compareData.find(x => x.method === state.startMethod) || {}).tStart != null ? nf((compareData.find(x => x.method === state.startMethod) || {}).tStart, 2) + ' ' + t('с') : '—'),
+      'Iкз=' + nf(rep.isc != null ? rep.isc : state.isc, 1) + ' ' + t('кА') + ', T обмотки=' + nf(op.temp, 0) + ' °C'
+    ];
+    const text = lines.join('\n');
+    const done = () => setStatus(t('итог скопирован'), 'ok');
+    const fallback = () => {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) { }
+      ta.remove(); done();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
+    else fallback();
   }
 
   function kv(label, value, unit, cls) {
@@ -2019,7 +2157,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       add('warn', `В каталоге выбран ${cat.type} (${cat.poles} полюса), а расчёт по току — для ${state.poles} полюсов. Это разные двигатели; проверьте полюса и тип.`);
     }
 
-    const csec = (c.parallel > 1 ? c.parallel + ' × ' : '') + nf(c.section, 1) + ' мм²';
+    const csec = (c.parallel > 1 ? c.parallel + ' × ' : '') + nf(c.section, 1) + ' ' + t('мм²');
     const t1name = { capacitor: 'конденсаторный', split: 'с расщеплённой фазой', psc: 'PSC' }[m.motor1phType] || '';
     if (+c.length > 200) add('warn', tf('Линия {l} м — длинная. Проверьте падение напряжения и просадку при пуске; при необходимости увеличьте сечение, число кабелей или сократите линию.', { l: nf(c.length, 0) }));
     if (ch.cable) add('ok', `Сечение <b>${csec}</b> обеспечивает суммарный ток ${nf(c.allow, 1)} А ≥ ${nf(m.i, 1)} А с учётом поправок.`);
@@ -2163,9 +2301,50 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     if (rep.breaker.type !== state.breakerType) add('warn', `Для тока ${nf(m.i, 1)} А применён MCCB: модульные MCB ограничены 125 А. В расчёте использован MCCB с уставкой ${rep.breaker.mag}×Iн.`);
     if (m.mode === 'torque' && m.n >= m.ns * 0.999) add('warn', `Заданная скорость ${nf(m.n, 0)} об/мин не ниже синхронной ${nf(m.ns, 0)} об/мин. В двигательном режиме момент на такой скорости не развивается — проверьте исходные данные.`);
 
-    $('#panelWarn').innerHTML = w.map(x =>
-      `<div class="warn-item ${x.kind}"><span class="ico">${x.kind === 'ok' ? '✓' : x.kind === 'warn' ? '!' : '×'}</span><span>${x.text}</span></div>`
-    ).join('');
+    const warningTarget = text => {
+      if (/Падение напряжения|Просадка|Сечение|кабель|I²t|длинная/i.test(text)) return { tab: 'cable', field: '#len' };
+      if (/Тепловая зона|тепловой|Температура|нагрев|Тепловой цикл/i.test(text)) return { tab: 'calc', field: '#loadRange' };
+      if (/Селективность|Отсечка|Icu|Ток КЗ/i.test(text)) return { tab: 'cable', field: '#chartVTC' };
+      if (/Несимметрия|Напряжение на зажимах/i.test(text)) return { tab: 'calc', field: '#voltage' };
+      if (/J нагрузки|маховик/i.test(text)) return { tab: 'calc', field: '#jExtra' };
+      if (/Автомат|Контактор|Предохранитель/i.test(text)) return { tab: 'cable', field: '#protectTable' };
+      return null;
+    };
+    const renderItem = x => {
+      const g = warningTarget(x.text);
+      const attrs = g ? ` data-goto-tab="${g.tab}" data-goto-field="${g.field}" role="button" tabindex="0"` : '';
+      return `<div class="warn-item ${x.kind}"${attrs}><span class="ico">${x.kind === 'ok' ? '✓' : x.kind === 'warn' ? '!' : '×'}</span><span>${x.text}</span></div>`;
+    };
+    const issues = w.filter(x => x.kind !== 'ok');
+    const oks = w.filter(x => x.kind === 'ok');
+    let html = issues.map(renderItem).join('');
+    if (!warnOnly && oks.length) {
+      html += `<details class="warn-ok"><summary>${tf('Пройдено проверок: {n}', { n: oks.length })}</summary>${oks.map(renderItem).join('')}</details>`;
+    }
+    if (warnOnly && !issues.length) html = `<div class="hint">${t('Замечаний нет')}</div>`;
+    $('#panelWarn').innerHTML = html;
+  }
+
+  function updateSideStatuses(rep) {
+    const chk = buildChecks(rep);
+    const by = k => chk.find(x => x.key === k);
+    const worst = keys => {
+      const items = keys.map(by).filter(Boolean);
+      if (items.some(x => !x.ok && x.severity === 'bad')) return 'bad';
+      if (items.some(x => !x.ok)) return 'warn';
+      return 'ok';
+    };
+    const set = (id, level) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = level === 'ok' ? '✓' : level === 'warn' ? '!' : '×';
+      el.className = 'side-status ' + level;
+    };
+    set('sideStatusNet', worst(['voltage', 'unbalance']));
+    set('sideStatusMotor', worst(['temp', 'stability']));
+    set('sideStatusLoad', rep.op.stalled ? 'bad' : (!rep.checks.overload ? 'warn' : 'ok'));
+    set('sideStatusCable', worst(['cable', 'drop', 'startDrop', 'sc']));
+    set('sideStatusProtect', worst(['breakerCurrent', 'breakerCable', 'breakerMag', 'icu', 'thermal', 'duty', 'contactor', 'selectivity']));
   }
 
   /* ---------- графики расчёта ---------- */
@@ -2388,6 +2567,8 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     f.push('<div class="formula-block">I = P₁ / (U · cosφ)\nS = U · I\nΔU = 2 · I · (R·cosφ + X·sinφ)\nM = 9550 · P₂ / n\nP₂ = M · n / 9550</div>');
     f.push('<div class="formula-title">Уравнение движения</div>');
     f.push('<div class="formula-block">J · dω/dt = Mдв(s) − Mс(n)\nω = 2π·n/60,   s = (n₁ − n)/n₁</div>');
+    f.push('<div class="formula-title">Горячие клавиши</div>');
+    f.push('<div class="formula-block">Ctrl/Cmd + S — сохранить проект\n1…5 — вкладки\nEsc — закрыть меню/подсказку</div>');
     $('#formulas').innerHTML = f.join('');
 
     // таблица токов
@@ -2405,13 +2586,14 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     let mt = '';
     D.MOTOR_DB.forEach(m => {
       const sel = state.mode === 'catalog' && m.type === state.catType;
-      mt += `<tr class="${sel ? 'selected' : ''}" data-type="${m.type}" style="cursor:pointer">
+      mt += `<tr class="${sel ? 'selected' : ''}" data-type="${m.type}" tabindex="0" role="button" aria-label="${tf('Выбрать {t}', { t: t(m.type) })}" style="cursor:pointer">
         <td>${m.type}${m.typical ? ' *' : ''}</td><td class="num">${nf(m.p2, 2)}</td><td class="num">${m.n}</td>
         <td class="num">${nf(m.i380, 1)}</td><td class="num">${nf(m.eff, 1)}</td><td class="num">${nf(m.cos, 2)}</td>
         <td class="num">${nf(m.kst, 1)}</td><td class="num">${nf(m.mst, 1)}</td><td class="num">${nf(m.mmax, 1)}</td>
+        <td><button class="mini" type="button" data-pick="${m.type}">${t('Выбрать')}</button></td>
       </tr>`;
     });
-    $('#motorTable').innerHTML = `<table><thead><tr><th>Тип</th><th class="num">P₂, кВт</th><th class="num">n, об/мин</th><th class="num">I, А</th><th class="num">КПД, %</th><th class="num">cosφ</th><th class="num">Iп/Iн</th><th class="num">Mп/Mн</th><th class="num">Mmax/Mн</th></tr></thead><tbody>${mt}</tbody></table>`;
+    $('#motorTable').innerHTML = `<table><thead><tr><th>Тип</th><th class="num">P₂, кВт</th><th class="num">n, об/мин</th><th class="num">I, А</th><th class="num">КПД, %</th><th class="num">cosφ</th><th class="num">Iп/Iн</th><th class="num">Mп/Mн</th><th class="num">Mmax/Mн</th><th></th></tr></thead><tbody>${mt}</tbody></table>`;
     $('#dbCount').textContent = D.MOTOR_DB.length + ' типоразмеров · * типовые';
     if (I18N.isEn()) I18N.translateDom(document.body);
   }
@@ -2599,6 +2781,11 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     });
     $$('.tab-panel').forEach(p => p.classList.toggle('active', p.dataset.panel === tab));
     moveUnderline();
+    const activeTab = document.querySelector('.tab-btn.active');
+    const tabsEl = $('#tabs');
+    if (activeTab && tabsEl && tabsEl.scrollWidth > tabsEl.clientWidth + 2) {
+      try { activeTab.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) { }
+    }
     requestAnimationFrame(function () {
       Object.keys(charts).forEach(k => charts[k].refresh());
       if (tab === 'start') {
@@ -2727,6 +2914,35 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       schedule();
     });
     $('#vtcUpstream2Curve').addEventListener('change', e => { state.upstream2Curve = e.target.value; schedule(); });
+    $('#chainAdd2').addEventListener('change', e => {
+      if (e.target.checked) {
+        if (!(+state.upstreamIn > 0)) {
+          const last = +$('#vtcUpstream').dataset.last || 0;
+          state.upstreamIn = last > 0 ? last : 100;
+        }
+      } else {
+        const inp = $('#vtcUpstream');
+        if (+state.upstreamIn > 0) inp.dataset.last = state.upstreamIn;
+        state.upstreamIn = 0;
+        state.upstream2In = 0;
+      }
+      syncInputs();
+      schedule();
+    });
+    $('#chainAdd3').addEventListener('change', e => {
+      if (e.target.checked) {
+        if (!(+state.upstream2In > 0)) {
+          const last = +$('#vtcUpstream2').dataset.last || 0;
+          state.upstream2In = last > 0 ? last : 250;
+        }
+      } else {
+        const inp = $('#vtcUpstream2');
+        if (+state.upstream2In > 0) inp.dataset.last = state.upstream2In;
+        state.upstream2In = 0;
+      }
+      syncInputs();
+      schedule();
+    });
     $('#btnChainClear').addEventListener('click', () => {
       state.upstreamIn = 0; state.upstream2In = 0;
       state.upstreamSeries = ''; state.upstreamCurve = '';
@@ -2782,9 +2998,34 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     $('#loadRange').addEventListener('input', e => {
       state.loadPct = +e.target.value;
       if (simState && simState.running) simFollow = true;
-      $('#loadVal').textContent = nf(state.loadPct, 0);
+      const lv = $('#loadVal');
+      if (lv) lv.value = state.loadPct;
       e.target.style.setProperty('--fill', (state.loadPct / 150 * 100) + '%');
       schedule();
+    });
+    $('#loadVal').addEventListener('input', e => {
+      const v = parseFloat(String(e.target.value).replace(',', '.'));
+      if (!isFinite(v)) return;
+      state.loadPct = Math.max(0, Math.min(150, v));
+      if (simState && simState.running) simFollow = true;
+      const r = $('#loadRange');
+      if (r) {
+        r.value = state.loadPct;
+        r.style.setProperty('--fill', (state.loadPct / 150 * 100) + '%');
+      }
+      schedule();
+    });
+    $('#loadVal').addEventListener('blur', () => { $('#loadVal').value = state.loadPct; });
+    $('#loadPreset').addEventListener('change', e => {
+      const p = D.LOAD_PRESETS[e.target.value];
+      if (!p) return;
+      state.loadType = p.type;
+      state.jExtra = p.j;
+      $('#loadType').value = state.loadType;
+      $('#jExtra').value = state.jExtra;
+      updateVisibility();
+      schedule();
+      setStatus(tf('Пресет: {name}', { name: t(p.label) }), 'ok');
     });
 
     // автопараметры
@@ -2808,13 +3049,70 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       if (f) loadProject(f);
       e.target.value = '';
     });
+    const gotoChecks = () => {
+      switchTab('cable');
+      setTimeout(() => {
+        const el = $('#checksBody');
+        if (el) { try { el.scrollIntoView({ block: 'center' }); } catch (e) { } }
+      }, 120);
+    };
+    const gotoWarning = el => {
+      const tab = el.dataset.gotoTab, field = el.dataset.gotoField;
+      if (tab) switchTab(tab);
+      setTimeout(() => {
+        const f = field ? document.querySelector(field) : null;
+        if (f) {
+          try { f.scrollIntoView({ block: 'center' }); } catch (e) { }
+          if (f.focus) f.focus();
+        }
+      }, 140);
+    };
     $('#verdict').addEventListener('click', e => {
       if (e.target.closest('[data-act="remember"]')) rememberVariant();
+      else if (e.target.closest('[data-act="copySummary"]')) copySummary(lastRep);
+      else if (e.target.closest('[data-act="toChecks"]')) gotoChecks();
     });
+    $('#btnToChecks').addEventListener('click', gotoChecks);
+    $('#btnWarnOnly').addEventListener('click', () => {
+      warnOnly = !warnOnly;
+      $('#btnWarnOnly').textContent = warnOnly ? t('Показать все') : t('Только замечания');
+      if (lastRep) renderWarnings(lastRep);
+    });
+    $('#panelWarn').addEventListener('click', e => {
+      const item = e.target.closest('.warn-item[data-goto-tab]');
+      if (item) gotoWarning(item);
+    });
+    $('#panelWarn').addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const item = e.target.closest('.warn-item[data-goto-tab]');
+      if (item) { e.preventDefault(); gotoWarning(item); }
+    });
+    $('#btnRememberTop').addEventListener('click', rememberVariant);
     $('#variantsBody').addEventListener('click', e => {
-      const b = e.target.closest('[data-del]');
-      if (!b) return;
-      setVariants(getVariants().filter(v => String(v.id) !== b.dataset.del));
+      const del = e.target.closest('[data-del]');
+      if (del) {
+        if (!confirm(t('Удалить вариант?'))) return;
+        setVariants(getVariants().filter(v => String(v.id) !== del.dataset.del));
+        return;
+      }
+      const apply = e.target.closest('[data-apply]');
+      if (apply) {
+        const v = getVariants().find(x => String(x.id) === apply.dataset.apply);
+        if (!v || !v.state) return;
+        state = deepMerge(JSON.parse(JSON.stringify(DEFAULTS)), JSON.parse(JSON.stringify(v.state)));
+        migrateChainFields();
+        fillCatalog(true);
+        if (state.mode === 'catalog') applyCatalog(false);
+        syncInputs();
+        applyTheme(false);
+        applySidebarLayout();
+        updateDocTitle();
+        resetSim(false);
+        lastKey = '';
+        recalc();
+        switchTab('calc');
+        setStatus(t('вариант применён'), 'ok');
+      }
     });
 
     // инструменты графиков
@@ -2833,7 +3131,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     });
 
     // проект: название и логотип
-    $('#projectName').addEventListener('input', e => { state.projectName = e.target.value; saveState(); });
+    $('#projectName').addEventListener('input', e => { state.projectName = e.target.value; saveState(); updateDocTitle(); });
     $('#projectLogo').addEventListener('change', e => {
       const f = e.target.files && e.target.files[0];
       if (!f) return;
@@ -2924,6 +3222,24 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       if (!b) return;
       setTheme(b.dataset.val);
     });
+    /* меню «Ещё» */
+    $('#btnMore').addEventListener('click', e => {
+      e.stopPropagation();
+      if (moreOpen()) closeMore(); else openMore();
+    });
+    $('#moreMenu').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.id !== 'btnPalette') closeMore();
+    });
+    $('#moreMenu').addEventListener('keydown', e => {
+      const items = Array.from($('#moreMenu').querySelectorAll('button'));
+      const i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
+      else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
+    });
     /* выбор цветовой схемы */
     $('#btnPalette').addEventListener('click', e => {
       e.stopPropagation();
@@ -2936,16 +3252,100 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       closePalette();
     });
     document.addEventListener('click', e => {
+      if (moreOpen() && !e.target.closest('#moreMenu') && !e.target.closest('#btnMore')) closeMore();
       if (!paletteOpen()) return;
       if (e.target.closest('#palettePop') || e.target.closest('#btnPalette')) return;
       closePalette();
     });
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && paletteOpen()) { closePalette(); e.stopPropagation(); }
+      if (e.key === 'Escape' && moreOpen()) { closeMore(true); e.stopPropagation(); }
+      if (e.key === 'Escape' && paletteOpen()) { closePalette(true); e.stopPropagation(); }
+      if (paletteOpen()) {
+        const items = Array.from($('#palettePop').querySelectorAll('.palette-item'));
+        const i = items.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+        else if (e.key === 'Home') { e.preventDefault(); items[0].focus(); }
+        else if (e.key === 'End') { e.preventDefault(); items[items.length - 1].focus(); }
+        else if (e.key === 'Tab' && items.length) {
+          if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items[items.length - 1].focus(); }
+          else if (!e.shiftKey && document.activeElement === items[items.length - 1]) { e.preventDefault(); items[0].focus(); }
+        }
+      }
     }, true);
     if (mqLight && mqLight.addEventListener) {
       mqLight.addEventListener('change', () => { if (state.theme === 'auto') applyTheme(); });
     }
+
+    // боковая панель: скрыть/показать и изменить ширину
+    $('#btnSidebarToggle').addEventListener('click', () => {
+      state.sidebarCollapsed = !state.sidebarCollapsed;
+      saveState();
+      applySidebarLayout();
+      requestAnimationFrame(() => Object.keys(charts).forEach(k => charts[k].refresh()));
+    });
+    const rz = $('#sidebarResizer');
+    if (rz) {
+      let drag = null;
+      rz.addEventListener('pointerdown', e => {
+        if (window.innerWidth <= 980) return;
+        drag = { x: e.clientX, w: +state.sidebarWidth || 374 };
+        try { rz.setPointerCapture(e.pointerId); } catch (err) { }
+        rz.classList.add('dragging');
+        document.body.classList.add('resizing');
+        e.preventDefault();
+      });
+      rz.addEventListener('pointermove', e => {
+        if (!drag) return;
+        state.sidebarWidth = Math.max(280, Math.min(560, Math.round(drag.w + e.clientX - drag.x)));
+        applySidebarLayout();
+      });
+      const endDrag = () => {
+        if (!drag) return;
+        drag = null;
+        rz.classList.remove('dragging');
+        document.body.classList.remove('resizing');
+        saveState();
+        requestAnimationFrame(() => Object.keys(charts).forEach(k => charts[k].refresh()));
+      };
+      rz.addEventListener('pointerup', endDrag);
+      rz.addEventListener('pointercancel', endDrag);
+      rz.addEventListener('keydown', e => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          state.sidebarWidth = Math.max(280, Math.min(560, (+state.sidebarWidth || 374) + (e.key === 'ArrowRight' ? 16 : -16)));
+          applySidebarLayout();
+          saveState();
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          state.sidebarWidth = 374;
+          applySidebarLayout();
+          saveState();
+        }
+      });
+      rz.addEventListener('dblclick', () => {
+        state.sidebarWidth = 374;
+        applySidebarLayout();
+        saveState();
+      });
+    }
+
+    // горячие клавиши
+    document.addEventListener('keydown', e => {
+      const tag = (document.activeElement && document.activeElement.tagName) || '';
+      const typing = /INPUT|SELECT|TEXTAREA/.test(tag) || (document.activeElement && document.activeElement.isContentEditable);
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveProject();
+        return;
+      }
+      if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tabs = ['calc', 'charts', 'start', 'cable', 'ref'];
+      if (/^[1-5]$/.test(e.key)) {
+        e.preventDefault();
+        switchTab(tabs[+e.key - 1]);
+      }
+    });
 
     // мобильная панель
     $('#btnMenu').addEventListener('click', openDrawer);
@@ -3032,8 +3432,24 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     });
     $('#btnExportAll').addEventListener('click', () => setAllExport(true));
     $('#btnExportNone').addEventListener('click', () => setAllExport(false));
+    $('#btnExportFromVisible').addEventListener('click', () => {
+      ['torque', 'iu', 'speed', 'eff', 'power'].forEach(k => { state.exportCharts[k] = !!state.charts[k]; });
+      ['simN', 'simI', 'simT', 'simU', 'vtc'].forEach(k => { state.exportCharts[k] = true; });
+      renderExportCharts();
+      saveState();
+    });
     $('#btnExportPng').addEventListener('click', exportSelectedPng);
     $('#btnExportPdf').addEventListener('click', openReport);
+    $('#btnChartsAll').addEventListener('click', () => {
+      Object.keys(state.charts).forEach(k => { state.charts[k] = true; });
+      $$('#chartChips .chip').forEach(b => b.classList.toggle('active', true));
+      $$('.chart-panel').forEach(p => p.classList.remove('hidden'));
+      saveState();
+      requestAnimationFrame(() => Object.keys(charts).forEach(k => charts[k].refresh()));
+    });
+    $('#btnChartsReset').addEventListener('click', () => {
+      Object.keys(charts).forEach(k => charts[k].resetView());
+    });
 
     // печать / сброс
     $('#btnCsv').addEventListener('click', exportCsv);
@@ -3063,8 +3479,7 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     $('#simReset').addEventListener('click', () => { resetSim(false); setSimStage('ожидание'); });
 
     // таблица двигателей
-    $('#motorTable').addEventListener('click', e => {
-      const tr = e.target.closest('tr[data-type]');
+    const pickMotorRow = tr => {
       if (!tr) return;
       const type = tr.dataset.type;
       const m = D.MOTOR_DB.find(x => x.type === type);
@@ -3081,6 +3496,15 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
       updateVisibility();
       switchTab('calc');
       schedule();
+    };
+    $('#motorTable').addEventListener('click', e => {
+      const tr = e.target.closest('tr[data-type]');
+      if (tr) pickMotorRow(tr);
+    });
+    $('#motorTable').addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const tr = e.target.closest('tr[data-type]');
+      if (tr) { e.preventDefault(); pickMotorRow(tr); }
     });
 
     window.addEventListener('resize', moveUnderline);
@@ -3122,7 +3546,11 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     el.addEventListener('input', () => {
       const v = parseFloat(el.value.replace(',', '.'));
       if (!isFinite(v)) return;
-      setPath(state, path, Math.max(min, Math.min(max, v)));
+      const clamped = Math.max(min, Math.min(max, v));
+      if (clamped !== v) {
+        setStatus(tf('Значение скорректировано до {v}', { v: nf(clamped, Number.isInteger(clamped) ? 0 : 2) }), 'warn');
+      }
+      setPath(state, path, clamped);
       schedule();
     });
     el.addEventListener('blur', () => {
@@ -3376,6 +3804,31 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     return !!(pop && pop.classList.contains('show'));
   }
 
+  function moreOpen() {
+    const m = $('#moreMenu');
+    return !!(m && m.classList.contains('show'));
+  }
+  function openMore() {
+    const m = $('#moreMenu'), btn = $('#btnMore');
+    if (!m || !btn) return;
+    closePalette();
+    m.classList.add('show');
+    m.setAttribute('aria-hidden', 'false');
+    btn.setAttribute('aria-expanded', 'true');
+    const first = m.querySelector('button');
+    if (first) setTimeout(() => first.focus(), 20);
+  }
+  function closeMore(returnFocus) {
+    const m = $('#moreMenu'), btn = $('#btnMore');
+    if (!m || !m.classList.contains('show')) return;
+    m.classList.remove('show');
+    m.setAttribute('aria-hidden', 'true');
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      if (returnFocus) btn.focus();
+    }
+  }
+
   function openPalette() {
     const pop = $('#palettePop'), btn = $('#btnPalette');
     if (!pop || !btn) return;
@@ -3387,15 +3840,21 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     pop.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
     pop.style.top = (r.bottom + h + 16 > window.innerHeight ? Math.max(8, r.top - h - 8) : r.bottom + 8) + 'px';
     btn.setAttribute('aria-expanded', 'true');
+    closeMore();
+    const active = pop.querySelector('.palette-item.active') || pop.querySelector('.palette-item');
+    if (active) setTimeout(() => active.focus(), 20);
   }
 
-  function closePalette() {
+  function closePalette(returnFocus) {
     const pop = $('#palettePop');
     if (!pop || !pop.classList.contains('show')) return;
     pop.classList.remove('show');
     pop.setAttribute('aria-hidden', 'true');
     const btn = $('#btnPalette');
-    if (btn) btn.setAttribute('aria-expanded', 'false');
+    if (btn) {
+      btn.setAttribute('aria-expanded', 'false');
+      if (returnFocus) btn.focus();
+    }
   }
 
   function setTheme(id) {
@@ -3456,7 +3915,9 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     updateSimUI();
     if (simState) drawSimCharts(true);
     buildPalette();
-    $('#footerStamp').textContent = new Date().toLocaleDateString(I18N.locale());
+    applySidebarLayout();
+    updateDocTitle();
+    updateSavedStamp();
     moveUnderline();
   }
 
@@ -3719,7 +4180,9 @@ ${noCharts ? `<p class="hint">${t('Графики не выбраны для э�
     decorateTips();
     renderRef();
     moveUnderline();
-    $('#footerStamp').textContent = new Date().toLocaleDateString(I18N.locale());
+    applySidebarLayout();
+    updateDocTitle();
+    updateSavedStamp();
     I18N.onChange(relang);
     applyTheme(false);
     buildPalette();

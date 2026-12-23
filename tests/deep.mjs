@@ -302,6 +302,8 @@ section('3. ВТХ и защита');
   });
   check(vtcTable.rows >= 3, 'таблица данных ВТХ заполнена', vtcTable);
   /* селективность */
+  await page.click('#chainAdd2');
+  await page.waitForTimeout(200);
   await setNum('vtcUpstream', 250);
   const sel = await rep();
   check(sel.breaker.upstream === 250, 'вышестоящий номинал применён', sel.breaker.upstream);
@@ -312,7 +314,11 @@ section('3. ВТХ и защита');
   await setSeg('#segBrk', 'mcb');
   await setSel('brkSeries', 'abb-s200');
   await setSel('brkCurve', 'D');
+  await page.click('#chainAdd2');
+  await page.waitForTimeout(200);
   await setNum('vtcUpstream', 100);
+  await page.click('#chainAdd3');
+  await page.waitForTimeout(200);
   await setNum('vtcUpstream2', 250);
   const chain3 = await page.evaluate(() => {
     const r = window.__mcDebug.rep, b = r.breaker;
@@ -381,10 +387,13 @@ section('3. ВТХ и защита');
     d2: document.querySelector('#vtcUpstream').disabled,
     d3: document.querySelector('#vtcUpstream2').disabled,
     d3s: document.querySelector('#vtcUpstream2Series').disabled,
+    c2: document.querySelector('#chainAdd2').checked,
+    c3: document.querySelector('#chainAdd3').checked,
     clearHidden: document.querySelector('#btnChainClear').classList.contains('hidden')
   }));
   check(chainOff.u1 === 0 && chainOff.u2 === 0, 'селективность: кнопка очищает цепочку', chainOff);
-  check(!chainOff.d2 && chainOff.d3 && chainOff.d3s, 'селективность: аппарат 3 заблокирован без аппарата 2', chainOff);
+  check(chainOff.d2 && chainOff.d3 && chainOff.d3s && !chainOff.c2 && !chainOff.c3,
+    'селективность: карточки цепочки выключены и поля заблокированы', chainOff);
   check(chainOff.clearHidden, 'селективность: кнопка очистки скрыта без цепочки', chainOff);
   /* вернуть аппарат и кривую, как было до проверки цепочки */
   await setSel('brkSeries', prevBrk.breakerSeries);
@@ -588,6 +597,12 @@ section('4. экспорты: PNG, CSV, XLSX, отчёт');
   check(repInfo.tables >= 4, 'отчёт: таблицы', repInfo.tables);
   check(repInfo.h2.length >= 4, 'отчёт: разделы', repInfo.h2);
   check(repInfo.printFn, 'отчёт: window.print доступен');
+  const modeSummary = await repPage.evaluate(() => {
+    const el = document.querySelector('.mode-summary');
+    return el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
+  });
+  check(/Режим расчёта/.test(modeSummary) && /Сеть:/.test(modeSummary) && /Двигатель:/.test(modeSummary) && /Кабель:/.test(modeSummary),
+    'отчёт: сводка режима расчёта', modeSummary.slice(0, 120));
   check(/^Отчёт — /.test(repInfo.title), 'отчёт: заголовок окна', repInfo.title);
   check(!/NaN|undefined/.test(repInfo.text), 'отчёт: без NaN');
   const rp = await rep();
@@ -662,10 +677,13 @@ section('5. персистентность: state, проект, вариант�
   }
   const vars = await page.evaluate(() => JSON.parse(localStorage.getItem('motor-variants-v1') || '[]'));
   check(vars.length === 4, 'варианты: хранится не больше 4', vars.length);
+  check(vars.every(v => v.state && typeof v.state === 'object'), 'варианты: хранят снимок состояния');
   const vtag = await page.textContent('#variantsTag');
   check(/4\s*\/\s*4/.test(vtag), 'варианты: счётчик 4 / 4', vtag);
 
   /* share-ссылка */
+  await page.click('#btnMore');
+  await page.waitForTimeout(150);
   await page.click('#btnShare');
   await page.waitForTimeout(300);
   const url = await page.evaluate(() => window.__lastShare || '');
@@ -855,6 +873,8 @@ section('7. интерфейс: вкладки, подсказки, тур, гр
   /* тур: проходит все шаги и закрывается */
   await page.click('.tab-btn[data-tab="calc"]');
   await page.waitForTimeout(300);
+  await page.click('#btnMore');
+  await page.waitForTimeout(150);
   await page.click('#btnTour');
   await page.waitForTimeout(600);
   let steps = 0;
@@ -887,6 +907,8 @@ section('7. интерфейс: вкладки, подсказки, тур, гр
 section('7b. цветовые схемы и инерция нагрузки');
 {
   /* палитра: открывается, содержит все схемы, закрывается по Esc */
+  await page.click('#btnMore');
+  await page.waitForTimeout(150);
   await page.click('#btnPalette');
   await page.waitForTimeout(200);
   const pal = await page.evaluate(() => {
@@ -909,6 +931,8 @@ section('7b. цветовые схемы и инерция нагрузки');
   /* каждая схема: data-theme, тон, фон и палитра графиков */
   const seen = new Set();
   for (const id of ['graphite', 'ocean', 'warm', 'light', 'dark']) {
+    await page.click('#btnMore');
+    await page.waitForTimeout(150);
     await page.click('#btnPalette');
     await page.waitForTimeout(150);
     await page.click(`#palettePop [data-theme-id="${id}"]`);
@@ -964,6 +988,8 @@ section('7b. цветовые схемы и инерция нагрузки');
   check(seen.size === 5, 'схемы различаются фоном и палитрой', seen.size);
 
   /* выбор сохраняется */
+  await page.click('#btnMore');
+  await page.waitForTimeout(150);
   await page.click('#btnPalette');
   await page.waitForTimeout(150);
   await page.click('#palettePop [data-theme-id="ocean"]');
@@ -975,10 +1001,11 @@ section('7b. цветовые схемы и инерция нагрузки');
     tone: document.documentElement.getAttribute('data-tone')
   }));
   check(afterReload.theme === 'ocean' && afterReload.tone === 'dark', 'схема переживает перезагрузку', afterReload);
-  await page.evaluate(() => {
-    document.querySelector('#btnPalette').click();
-    document.querySelector('#palettePop [data-theme-id="dark"]').click();
-  });
+  await page.click('#btnMore');
+  await page.waitForTimeout(150);
+  await page.click('#btnPalette');
+  await page.waitForTimeout(150);
+  await page.click('#palettePop [data-theme-id="dark"]');
   await page.waitForTimeout(400);
 
   /* инерция нагрузки: «× J ротора» рядом с полем и предупреждение при большом J */
@@ -1097,6 +1124,136 @@ section('7c. перевёрнутая M(n) и время моделирован�
   await page.waitForTimeout(300);
   await page.click('.tab-btn[data-tab="calc"]');
   await page.waitForTimeout(300);
+}
+
+section('7d. UX-полировка');
+{
+  /* меню «Ещё» */
+  await page.click('#btnMore');
+  await page.waitForTimeout(150);
+  const more = await page.evaluate(() => ({
+    show: document.querySelector('#moreMenu').classList.contains('show'),
+    expanded: document.querySelector('#btnMore').getAttribute('aria-expanded')
+  }));
+  check(more.show && more.expanded === 'true', 'меню «Ещё» открывается', more);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(150);
+  check(!(await page.evaluate(() => document.querySelector('#moreMenu').classList.contains('show'))), 'меню «Ещё» закрывается по Esc');
+
+  /* скрытие и изменение ширины сайдбара */
+  await page.click('#btnSidebarToggle');
+  await page.waitForTimeout(250);
+  const col = await page.evaluate(() => ({
+    cls: document.body.classList.contains('sidebar-collapsed'),
+    disp: getComputedStyle(document.querySelector('#sidebar')).display,
+    exp: document.querySelector('#btnSidebarToggle').getAttribute('aria-expanded')
+  }));
+  check(col.cls && col.disp === 'none' && col.exp === 'false', 'сайдбар скрывается', col);
+  await page.click('#btnSidebarToggle');
+  await page.waitForTimeout(250);
+  check(!(await page.evaluate(() => document.body.classList.contains('sidebar-collapsed'))), 'сайдбар возвращается');
+  const w0 = await page.evaluate(() => window.__mcDebug.state.sidebarWidth);
+  await page.focus('#sidebarResizer');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(150);
+  const w1 = await page.evaluate(() => ({
+    w: window.__mcDebug.state.sidebarWidth,
+    css: getComputedStyle(document.documentElement).getPropertyValue('--sidebar-w').trim()
+  }));
+  check(w1.w === w0 + 16 && w1.css === (w0 + 16) + 'px', 'ширина сайдбара меняется с клавиатуры', { w0, w1 });
+  await page.dblclick('#sidebarResizer');
+  await page.waitForTimeout(150);
+  check(await page.evaluate(() => window.__mcDebug.state.sidebarWidth) === 374, 'двойной клик сбрасывает ширину сайдбара');
+
+  /* карточки цепочки ВТХ */
+  await page.click('.tab-btn[data-tab="cable"]');
+  await page.waitForTimeout(400);
+  await page.click('#chainAdd2');
+  await page.waitForTimeout(300);
+  const chainDef = await page.evaluate(() => ({
+    u1: window.__mcDebug.state.upstreamIn,
+    checked: document.querySelector('#chainAdd2').checked,
+    cardOff: document.querySelector('#chainCard2').classList.contains('is-off')
+  }));
+  check(chainDef.u1 === 100 && chainDef.checked && !chainDef.cardOff, 'карточка аппарата 2: чекбокс и номинал по умолчанию', chainDef);
+  await page.click('#btnChainClear');
+  await page.waitForTimeout(300);
+
+  /* группы настроек пуска */
+  await page.click('.tab-btn[data-tab="start"]');
+  await page.waitForTimeout(400);
+  await page.selectOption('#simMethod', 'dol');
+  await page.waitForTimeout(400);
+  const simDol = await page.evaluate(() => ({
+    hidden: document.querySelector('#simMethodParams').classList.contains('hidden'),
+    titles: [...document.querySelectorAll('.sim-group-title')].map(e => e.textContent.trim())
+  }));
+  check(simDol.hidden && simDol.titles.length === 2, 'Пуск: группы «Сценарий» и «Параметры способа»', simDol);
+  await page.selectOption('#simMethod', 'soft');
+  await page.waitForTimeout(400);
+  const simSoft = await page.evaluate(() => ({
+    hidden: document.querySelector('#simMethodParams').classList.contains('hidden'),
+    ramp: !document.querySelector('.sim-ramp').classList.contains('hidden')
+  }));
+  check(!simSoft.hidden && simSoft.ramp, 'Пуск: параметры способа показываются для софтстартера', simSoft);
+  await page.selectOption('#simMethod', 'dol');
+  await page.waitForTimeout(300);
+
+  /* счётчик экспорта и «Взять как на экране» */
+  await page.click('.tab-btn[data-tab="charts"]');
+  await page.waitForTimeout(400);
+  check(/Выбрано \d+ из 10/.test(await page.textContent('#exportCount')), 'экспорт: счётчик выбранных графиков');
+  await page.click('#btnExportNone');
+  await page.waitForTimeout(200);
+  check(/Выбрано 0 из 10/.test(await page.textContent('#exportCount')), 'экспорт: счётчик обновляется при снятии выбора');
+  await page.click('#btnExportFromVisible');
+  await page.waitForTimeout(200);
+  check(!/Выбрано 0 из 10/.test(await page.textContent('#exportCount')), 'экспорт: «Взять как на экране» выбирает графики');
+  await page.click('#btnExportAll');
+  await page.waitForTimeout(200);
+
+  /* пресет механизма и числовое поле нагрузки */
+  await page.click('.tab-btn[data-tab="calc"]');
+  await page.waitForTimeout(300);
+  await page.selectOption('#loadPreset', 'conveyor');
+  await page.waitForTimeout(400);
+  const preset = await page.evaluate(() => ({ type: window.__mcDebug.state.loadType, j: window.__mcDebug.state.jExtra }));
+  check(preset.type === 'constant' && preset.j === 2.5, 'пресет механизма применяет тип и J', preset);
+  await page.evaluate(() => {
+    const el = document.querySelector('#loadVal');
+    el.value = '50';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.waitForTimeout(400);
+  check(await page.evaluate(() => window.__mcDebug.state.loadPct) === 50, 'числовое поле нагрузки меняет loadPct');
+  await page.evaluate(() => {
+    const r = document.querySelector('#loadRange');
+    r.value = '75';
+    r.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.waitForTimeout(300);
+  await page.selectOption('#loadType', 'quadratic');
+  await page.waitForTimeout(300);
+  await page.evaluate(() => {
+    const j = document.querySelector('#jExtra');
+    j.value = '0.02';
+    j.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.waitForTimeout(300);
+
+  /* горячие клавиши вкладок */
+  await page.keyboard.press('2');
+  await page.waitForTimeout(350);
+  check(await page.evaluate(() => window.__mcDebug.state.tab) === 'charts', 'горячая клавиша 2 открывает графики');
+  await page.keyboard.press('1');
+  await page.waitForTimeout(300);
+
+  /* фильтр предупреждений */
+  await page.click('#btnWarnOnly');
+  await page.waitForTimeout(200);
+  check((await page.textContent('#btnWarnOnly')) === 'Показать все', 'фильтр предупреждений переключается');
+  await page.click('#btnWarnOnly');
+  await page.waitForTimeout(200);
 }
 
 section('8. производительность');
